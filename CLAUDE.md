@@ -31,7 +31,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 
 ## Database
 - `supabase-setup.sql` is the full schema: every table, RLS policy, trigger and function. It must stay safe to re-run (`if not exists`, `create or replace`, `drop policy if exists`).
-- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v27). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
+- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v28). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
 - To change the database:
   1. Write a new `supabase-vNN-<topic>.sql` with just the change (also re-runnable).
   2. Fold the same change into `supabase-setup.sql`.
@@ -100,6 +100,10 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 ## Version 27 (imports keep status and owner, e.g. Salesforce)
 - Import page: extra mappable columns `status`, `owner_name`, `last_activity` (`FIELDS`). With a Status column, `impStatusPanel()` lists every value with its count and an Ark status picker (`imp.smap`, defaults from `STATUS_ALIASES`: New→New, Left Message→1st Call, Left Second Message→2nd Call, Left Third Message and GateKeeper→On Ice, Dead→Dead, Bad Data→Bad Information, Qualified and Already Opportunity→Already Opportunity). Unknown values must be picked by hand (`impMissing()` blocks the Import button). With an Owner column, `impOwnerPanel()` matches names to active teammates (`imp.omap`); unmatched go to the Assign choice. The original status/owner/last activity are kept in `extra`.
 - `import_leads(rows, owner, source, p_since)`: per-row `status` (allowed list), `owner_id`, `last_call_at`, `on_ice_at`. Duplicates: phone, email, ZoomInfo ID, then first+last+company, then company+address for company-only rows; only leads created before `p_since` count (the page passes the newest existing lead's time + 1 ms), so rows of the same import never merge. `stamp_on_ice()` keeps an `on_ice_at` given on insert.
+
+## Version 28 (re-imports fill in missing details)
+- `import_leads(..., p_fill)`: when a row matches an existing lead, `p_fill` fills that lead's EMPTY fields (name only if both names are blank, title, phones, email, address, city, state, ZIP, industry, website, employees, revenue, LinkedIn, ZoomInfo ID, about) and adds missing `extra` keys; never overwrites values, status or owner. Returns `filled`. Import page checkbox `#impfill` (`imp.fill`, on by default).
+- `loadTable()` finds the real header row in report exports (first row within the top 25 with at least 60% of the widest row's cells) and drops footer rows (`isFooter`: totals/count/sum, Confidential, Copyright, rows with <2 cells). Placeholder names (`isPlaceholderName`: every word is unknown / don't / know / n/a / none / tbd ...) import as blank. `Company / Account` and `Zip/Postal Code` headers auto-map.
 
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.
