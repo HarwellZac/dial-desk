@@ -273,6 +273,7 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:5px;color:var(--muted);font-
 .agchk.on{background:#fae8ff;border-color:#c026d3;color:#a21caf}
 .agfor{font-size:14.5px;background:#fae8ff;color:#701a75;padding:5px 11px;border-radius:8px}
 .showchk.rebook{border-color:#fdba74;color:#c2410c}
+.newver{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;display:flex;gap:12px;align-items:center;background:#1a2233;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:600}
 .tag2.reuse{background:#dcfce7;color:#15803d;border-color:#86efac}
 .kpi.reusekpi{border-color:#86efac;background:#f0fdf4}
 tr.muted-row td{color:var(--muted)}
@@ -928,6 +929,8 @@ ul.files li .danger{margin-left:auto}
 /* ===================== Configuration ===================== */
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
+// Change this on every release: tabs left open on an older version offer a reload, and won't import.
+const APP_VERSION='2026-12-02-b';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1692,6 +1695,15 @@ function openNewLead(){
 }
 $('#newleadbtn').onclick=openNewLead;$('#newleadpage').onclick=openNewLead;
 
+/* ===================== New version check ===================== */
+// Returns true when a newer version of The Ark has been published than the one running in this tab.
+async function checkVersion(){try{const t=await (await fetch('/?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const APP_VERSION='([^']+)'/);
+    const old=!!m&&m[1]!==APP_VERSION;
+    if(old&&!$('#newver')){const b=document.createElement('div');b.id='newver';b.className='newver';b.setAttribute('role','status');
+      b.innerHTML='<span>The Ark was just updated.</span><button class="btn small primary" type="button">Reload now</button>';document.body.appendChild(b);b.querySelector('button').onclick=()=>location.reload()}
+    return old}catch{return false}}
+setInterval(checkVersion,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+
 /* ===================== Import ===================== */
 function detectDelim(text){const line=text.split(/\r?\n/).find(l=>l.trim())||'';let best=',',max=-1;
   for(const d of [',',';','\t','|']){let n=0,q=false;for(const c of line){if(c==='"')q=!q;else if(!q&&c===d)n++}if(n>max){max=n;best=d}}return best}
@@ -1778,6 +1790,7 @@ function renderImport(){
   p.querySelectorAll('[data-omap]').forEach(s=>s.onchange=()=>{imp.omap[s.dataset.omap]=s.value;renderImport()});
   p.querySelector('#impclear').onclick=()=>{imp=null;$('#file').value='';p.innerHTML=`<div class="panel-h"><h2>2. Check columns and import</h2></div><div class="empty">Choose a file to see how its columns line up.</div>`};
   p.querySelector('#impgo').onclick=async()=>{
+    if(await checkVersion())return toast('The Ark was just updated. Click Reload now, then import the file again.');
     const {out}=buildLeads();imp.running=true;p.querySelector('#impgo').disabled=true;const bar=$('#impprog');bar.hidden=false;
     const owner=imp.assign==='__none'?null:imp.assign;let inserted=0,dups=0;
     // Leads from this same import are never matched against each other: only leads that existed before it count as duplicates.
