@@ -12,6 +12,7 @@ There is no build, lint or test suite. The only check is that the inline script 
 node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach(m=>new Function(m[1]));console.log('OK')"
 ```
 - `git` is not on PATH on this machine. Use GitHub Desktop's copy: `& "$env:LOCALAPPDATA\GitHubDesktop\app-<version>\resources\app\git\cmd\git.exe"` (find the version folder with `Get-ChildItem $env:LOCALAPPDATA\GitHubDesktop -Filter git.exe -Recurse`). Remote: `github.com/HarwellZac/dial-desk`.
+- Every release: bump `APP_VERSION` near the top of the script. Open tabs check the live page every 5 minutes and when shown again (`checkVersion()`); an older tab shows "The Ark was just updated · Reload now" and refuses to import until reloaded.
 - Deploy = commit and push to `main`. Netlify (site `thearkcrm`, https://thearkcrm.netlify.app; was thearccrm, before that dialdeskcrm) publishes the repo root in about a minute (`netlify.toml`). `SETUP.md` still describes manual drag-and-drop deploys; that is out of date.
 
 ## How it is built
