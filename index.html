@@ -958,6 +958,9 @@ const FIELDS=[
   ['employees','Employees',['employees','noofemployees','employeecount','numberofemployees','companyemployees','employeerange']],
   ['revenue','Revenue',['revenue','annualrevenue','revenueinusd000s','companyrevenue','revenuerange']],
   ['linkedin','LinkedIn',['linkedincontactprofileurl','linkedinurl','linkedin','linkedinprofile','personlinkedinurl']],
+  ['status','Status (e.g. Salesforce Status)',['salesforcestatus','leadstatus','status']],
+  ['owner_name','Owner (matched to a teammate)',['salesforceowner','leadowner','owner','ownername','assignedto']],
+  ['last_activity','Last activity date',['lastactivity','lastactivitydate','lastcalldate','lastcontacted']],
   ['zoominfo_id','ZoomInfo ID',['zoominfocontactid','zoominfoid','contactid','recordid']],
   ['about','About company',['companydescription','description','aboutcompany','about','companyoverview','overview','bio','companybio']]
 ];
@@ -1717,16 +1720,40 @@ $('#file').onchange=e=>readFile(e.target.files[0]);
 const drop=$('#drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');readFile(e.dataTransfer.files[0])};
 $('#parsepaste').onclick=()=>loadTable(parseCSV($('#paste').value),'Pasted list');
-function buildLeads(){
+// Statuses from other systems (Salesforce) and their Ark status. Anything not listed here must be picked by hand on the Import page.
+const IMPORT_STATUSES=['new','call1','call2','engaged','has_agency','on_ice','already_opp','bad_info','dead','needs_rebook'];
+const STATUS_ALIASES={new:'new',open:'new',leftmessage:'call1',leftsecondmessage:'call2',leftthirdmessage:'on_ice',gatekeeper:'on_ice',
+  dead:'dead',baddata:'bad_info',badinformation:'bad_info',badinfo:'bad_info',qualified:'already_opp',alreadyopportunity:'already_opp',
+  '1stcall':'call1',firstcall:'call1','2ndcall':'call2',secondcall:'call2','3rdcall':'on_ice',thirdcall:'on_ice',onice:'on_ice',
+  engaged:'engaged',hasagency:'has_agency',needsrebooked:'needs_rebook'};
+const impStKey=v=>String(v||'').trim();
+function impGuessStatus(v){const k=norm(v);if(!k)return 'new';return STATUS_ALIASES[k]||''}
+// A date like 2024-08-06 or 8/6/2024, saved as noon that day.
+function impDate(v){v=String(v||'').trim();if(!v)return null;let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);let y,mo,d;
+  if(m){[,y,mo,d]=m}else if((m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))){[,mo,d,y]=m;if(y.length===2)y='20'+y}else return null;
+  const t=new Date(+y,+mo-1,+d,12);return isNaN(t)||t>new Date()?null:t.toISOString()}
+// Fill in the status and owner choices the first time a column is used (kept if the person changes them).
+function impPrep(){imp.smap=imp.smap||{};imp.omap=imp.omap||{};
+  if(imp.map.status!=null)imp.rows.forEach(r=>{const k=impStKey(clean(r[imp.map.status]));if(!(k in imp.smap))imp.smap[k]=impGuessStatus(k)});
+  if(imp.map.owner_name!=null){const team=Object.values(people).filter(p=>p.active);
+    imp.rows.forEach(r=>{const k=clean(r[imp.map.owner_name]);if(!k||k in imp.omap)return;const hit=team.find(p=>(p.full_name||'').trim().toLowerCase()===k.toLowerCase());imp.omap[k]=hit?hit.id:''})}}
+function buildLeads(){impPrep();
   const mapped=new Set(Object.values(imp.map).filter(v=>v!=null));const out=[];let blank=0,dupInFile=0;const keys=new Set();
   const revHead=imp.map.revenue!=null?imp.headers[imp.map.revenue]:'';const revThousands=/000s|thousand/i.test(revHead);
   for(const r of imp.rows){const l={};for(const [k] of FIELDS){const i=imp.map[k];l[k]=i==null?'':clean(r[i])}
     if(l.full_name&&!l.first_name&&!l.last_name){const parts=l.full_name.split(/\s+/);l.first_name=parts.shift()||'';l.last_name=parts.join(' ')}delete l.full_name;
+    const rawSt=l.status,rawOw=l.owner_name,rawAct=l.last_activity;delete l.status;delete l.owner_name;delete l.last_activity;
+    if(imp.map.status!=null){l.status=imp.smap[impStKey(rawSt)]||'new'}
+    if(imp.map.owner_name!=null&&rawOw&&imp.omap[rawOw])l.owner_id=imp.omap[rawOw];
+    const act=impDate(rawAct);if(act){l.last_call_at=act;if(l.status==='on_ice')l.on_ice_at=act}
     if(revThousands&&/^[\d,.]+$/.test(l.revenue)){const n=parseFloat(l.revenue.replace(/,/g,''));if(isFinite(n))l.revenue=String(Math.round(n*1000))}
     if(!l.company&&!l.first_name&&!l.last_name&&!l.phone&&!l.mobile){blank++;continue}
     const ks=[l.phone,l.mobile].map(p=>digits(p).slice(-10)).filter(x=>x.length===10).map(x=>'p'+x);if(l.email)ks.push('e'+l.email.toLowerCase());if(l.zoominfo_id)ks.push('z'+l.zoominfo_id);
     if(ks.some(k=>keys.has(k))){dupInFile++;continue}ks.forEach(k=>keys.add(k));
-    const extra={};let n=0;imp.headers.forEach((h,j)=>{if(mapped.has(j)||n>=40)return;const v=clean(r[j]);if(v){extra[h.slice(0,80)]=v.slice(0,500);n++}});
+    const extra={};let n=0;
+    // The original status, owner and last activity stay on the lead too (e.g. "Salesforce Status: Left Message").
+    [['status',rawSt],['owner_name',rawOw],['last_activity',rawAct]].forEach(([k,v])=>{if(imp.map[k]!=null&&v){extra[imp.headers[imp.map[k]].slice(0,80)]=v.slice(0,500);n++}});
+    imp.headers.forEach((h,j)=>{if(mapped.has(j)||n>=40)return;const v=clean(r[j]);if(v){extra[h.slice(0,80)]=v.slice(0,500);n++}});
     l.extra=extra;out.push(l)}
   return {out,blank,dupInFile}}
 function renderImport(){
@@ -1739,24 +1766,45 @@ function renderImport(){
    </tbody></table></div>
    <div class="panel-b">
    ${unmapped?`<p class="stat" style="margin:0">${unmapped} other column${unmapped>1?'s':''} will be kept on each lead under "Company &amp; contact".</p>`:''}
-   <label class="f">Assign imported leads to<select id="impassign"><option value="__none">Unassigned (assign them later on Leads)</option>${ids.map(id=>`<option value="${id}" ${imp.assign===id?'selected':''}>${esc(who(id))}</option>`).join('')}</select></label>
+   ${impStatusPanel()}${impOwnerPanel()}
+   <label class="f">${imp.map.owner_name!=null?'Leads whose owner isn’t matched go to':'Assign imported leads to'}<select id="impassign"><option value="__none">Unassigned (assign them later on Leads)</option>${ids.map(id=>`<option value="${id}" ${imp.assign===id?'selected':''}>${esc(who(id))}</option>`).join('')}</select></label>
    <p style="margin:0"><b>${out.length.toLocaleString()}</b> lead${out.length===1?'':'s'} ready${dupInFile?` · <span class="muted">${dupInFile} repeated in this file</span>`:''}${blank?` · <span class="muted">${blank} empty row${blank>1?'s':''} skipped</span>`:''}. Leads already in The Ark are skipped during import.</p>
    <div class="progress" id="impprog" hidden><i></i></div>
-   <div class="actions"><button class="btn primary" id="impgo" ${!out.length||imp.running?'disabled':''}>Import ${out.length.toLocaleString()} lead${out.length===1?'':'s'}</button><button class="btn" id="impclear">Start over</button></div></div>`;
+   ${impMissing().length?`<p class="banner" style="margin:0"><span>Pick an Ark status for: <b>${esc(impMissing().join(', '))}</b>. The Ark has no status that matches, so it won’t guess.</span></p>`:''}
+   <div class="actions"><button class="btn primary" id="impgo" ${!out.length||imp.running||impMissing().length?'disabled':''}>Import ${out.length.toLocaleString()} lead${out.length===1?'':'s'}</button><button class="btn" id="impclear">Start over</button></div></div>`;
   p.querySelectorAll('[data-map]').forEach(s=>s.onchange=()=>{imp.map[s.dataset.map]=s.value===''?undefined:+s.value;renderImport()});
   p.querySelector('#impassign').onchange=e=>imp.assign=e.target.value;
+  p.querySelectorAll('[data-smap]').forEach(s=>s.onchange=()=>{imp.smap[s.dataset.smap]=s.value;renderImport()});
+  p.querySelectorAll('[data-omap]').forEach(s=>s.onchange=()=>{imp.omap[s.dataset.omap]=s.value;renderImport()});
   p.querySelector('#impclear').onclick=()=>{imp=null;$('#file').value='';p.innerHTML=`<div class="panel-h"><h2>2. Check columns and import</h2></div><div class="empty">Choose a file to see how its columns line up.</div>`};
   p.querySelector('#impgo').onclick=async()=>{
     const {out}=buildLeads();imp.running=true;p.querySelector('#impgo').disabled=true;const bar=$('#impprog');bar.hidden=false;
     const owner=imp.assign==='__none'?null:imp.assign;let inserted=0,dups=0;
+    // Leads from this same import are never matched against each other: only leads that existed before it count as duplicates.
+    const last=await sb.from('leads').select('created_at').order('created_at',{ascending:false}).limit(1);
+    const since=last.data?.[0]?new Date(new Date(last.data[0].created_at).getTime()+1).toISOString():new Date(0).toISOString();
     try{for(let i=0;i<out.length;i+=200){
-        const {data,error}=await sb.rpc('import_leads',{p_rows:out.slice(i,i+200),p_owner:owner,p_source:imp.fileName});
+        const {data,error}=await sb.rpc('import_leads',{p_rows:out.slice(i,i+200),p_owner:owner,p_source:imp.fileName,p_since:since});
         if(error)throw error;inserted+=data.inserted;dups+=data.duplicates;bar.firstElementChild.style.width=(100*Math.min(i+200,out.length)/out.length)+'%'}
       imp=null;$('#file').value='';
       p.innerHTML=`<div class="panel-h"><h2>Import complete</h2></div><div class="empty"><h3>${inserted.toLocaleString()} lead${inserted===1?'':'s'} imported</h3>${dups?`${dups.toLocaleString()} already in The Ark were skipped. `:''}${owner?'They’re assigned to '+esc(who(owner))+'.':'Assign them to callers from Leads: tick the leads, pick a caller, click Assign.'}</div>`}
     catch(e){imp.running=false;toast(`Import stopped after ${inserted} leads: ${friendly(e)}. Import the same file again to add the rest.`);renderImport()}
   };
 }
+
+// Status column: every value in the file, how many rows have it, and the Ark status it becomes.
+function impMissing(){if(imp?.map.status==null)return[];return Object.entries(imp.smap||{}).filter(([k,v])=>!v).map(([k])=>k||'(blank)')}
+function impStatusPanel(){if(imp.map.status==null)return'';const cnt={};imp.rows.forEach(r=>{const k=impStKey(clean(r[imp.map.status]));cnt[k]=(cnt[k]||0)+1});
+  const vals=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);const head=imp.headers[imp.map.status];
+  return `<div class="fsec" style="margin-top:4px">Statuses</div><p class="stat" style="margin:0">Each lead imports on the Ark status shown. The original “${esc(head)}” is also kept on the lead. Change any of them before importing.</p>
+   <div class="tablebox"><table class="maptable"><thead><tr><th>${esc(head)}</th><th class="num">Leads</th><th>Imports as</th></tr></thead><tbody>${vals.map(v=>`<tr><td>${esc(v||'(blank)')}</td><td class="num">${fmtN(cnt[v])}</td>
+     <td><select data-smap="${esc(v)}" aria-label="Ark status for ${esc(v||'blank')}"><option value="" ${imp.smap[v]?'':'selected'}>Choose a status…</option>${IMPORT_STATUSES.map(k=>`<option value="${k}" ${imp.smap[v]===k?'selected':''}>${esc(STATUSES[k])}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`}
+// Owner column: each owner name and the teammate who gets those leads.
+function impOwnerPanel(){if(imp.map.owner_name==null)return'';const cnt={};imp.rows.forEach(r=>{const k=clean(r[imp.map.owner_name]);if(k)cnt[k]=(cnt[k]||0)+1});
+  const names=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);const team=Object.values(people).filter(p=>p.active).sort((a,b)=>nameOf(a.id).localeCompare(nameOf(b.id)));
+  return `<div class="fsec" style="margin-top:4px">Owners</div><p class="stat" style="margin:0">Leads go to the teammate with the same name. Names not on the Team go to the choice below.</p>
+   <div class="tablebox"><table class="maptable"><thead><tr><th>${esc(imp.headers[imp.map.owner_name])}</th><th class="num">Leads</th><th>Goes to</th></tr></thead><tbody>${names.map(v=>`<tr><td>${esc(v)}</td><td class="num">${fmtN(cnt[v])}</td>
+     <td><select data-omap="${esc(v)}" aria-label="Teammate for ${esc(v)}"><option value="">Not on the Team: use the choice below</option>${team.map(t=>`<option value="${t.id}" ${imp.omap[v]===t.id?'selected':''}>${esc(who(t.id))}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`}
 
 /* ===================== Team ===================== */
 // Owner renames anyone; admins rename callers and salespeople (set_member_name checks this too).
