@@ -930,7 +930,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-03-a';
+const APP_VERSION='2026-12-03-b';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1229,8 +1229,8 @@ function renderHead(){
       ${cell('Company phone',ph(l.company_phone),'num')}${cell('City · State · ZIP',csz)}`;
   $('#lhead').innerHTML=`<div class="lh">
       <div style="min-width:0"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 class="${ce?'ie':''}" ${ce?'tabindex="0" data-f="company" title="Click to edit"':''}>${esc(l.company)||(ce?'<span class="add">Add company name</span>':'Unnamed company')}${ce?PEN:''}</h2>${l.company?`<button class="copy" data-copy="${esc(l.company)}" title="Copy company name">Copy</button>`:''}${pill(l.status)}</div>${agBox}
-        <div class="who">${ce?`${ed('first_name,last_name',contactName(l)?`<b>${esc(contactName(l))}</b>`:'','Add contact name')}`
-          :`${contactName(l)?`<b>${esc(contactName(l))}</b>`:'<span class="muted">No contact name</span>'}${l.title?` <span class="muted">· ${esc(l.title)}</span>`:''}`}</div>
+        <div class="who">${ce?`${ed('first_name,last_name',contactName(l)?`<b>${esc(contactName(l))}</b>`:'','Unknown · click to add a name')}`
+          :`${contactName(l)?`<b>${esc(contactName(l))}</b>`:'<span class="muted">Unknown</span>'}${l.title?` <span class="muted">· ${esc(l.title)}</span>`:''}`}</div>
         ${ce?'<div class="stat" style="margin-top:6px">Click any detail to change it. Enter saves, Esc cancels.</div>':''}</div>
       <div class="metas">
         <span>Last contact <b>${l.last_call_at?esc(fmtFull(l.last_call_at)):'Never'}</b>${lastCall&&l.last_call_at?' by '+esc(who(lastCall.caller_id)):''}</span>
@@ -1319,7 +1319,7 @@ function renderDetails(){
       ${canEdit?ed('address',esc(l.address))+ed('city',esc(l.city))+ed('state',esc(l.state))+ed('zip',esc(l.zip))
         :row('Address',esc([l.address,[l.city,[l.state,l.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')))}
       <div class="sep"></div>
-      ${canEdit?ed('first_name',esc(l.first_name))+ed('last_name',esc(l.last_name)):row('Contact',contactName(l)?`<span class="cn">${esc(contactName(l))}</span>`:'')}${ed('title',esc(l.title))}
+      ${canEdit?ed('first_name',esc(l.first_name))+ed('last_name',esc(l.last_name)):row('Contact',contactName(l)?`<span class="cn">${esc(contactName(l))}</span>`:'<span class="muted">Unknown</span>')}${ed('title',esc(l.title))}
       ${ed('phone',ph(l.phone))}${ed('mobile',ph(l.mobile))}${ed('company_phone',ph(l.company_phone))}
       ${ed('email',esc(l.email))}${ed('linkedin',li?`<a href="${esc(li)}" target="_blank" rel="noopener">Profile</a>`:esc(l.linkedin))}
       <div class="sep"></div>
@@ -1593,7 +1593,7 @@ function renderBoard(){
     const next=l.status==='on_ice'&&l.on_ice_at?(a=>(isReusable(a)?'Reusable · ':'')+'On Ice '+iceText(a))(iceAge(l.on_ice_at)):l.status==='converted'?'Converted → '+who(l.sales_owner_id):l.status==='appointment'&&l.appt_at?'Appt '+fmtWhen(l.appt_at):l.callback_at&&OPEN.includes(l.status)?'Callback '+fmtWhen(l.callback_at):'';
     const note=l.notes||'';
     html+=`<tr class="click lead-row ${sc(l.status)}" data-id="${l.id}">${a?`<td><input type="checkbox" data-sel="${l.id}" ${board.all||board.sel.has(l.id)?'checked':''} aria-label="Select lead"></td>`:''}
-      <td class="wrap"><span class="co">${esc(l.company||'—')}</span></td><td class="wrap"><span class="cn">${esc(contactName(l))}</span><div class="sub">${esc(l.title||'')}</div></td>
+      <td class="wrap"><span class="co">${esc(l.company||'—')}</span></td><td class="wrap">${contactName(l)?`<span class="cn">${esc(contactName(l))}</span>`:'<span class="cn muted">Unknown</span>'}<div class="sub">${esc(l.title||'')}</div></td>
       <td class="mono">${esc(fmtPhone(l.phone||l.mobile||l.company_phone))}</td><td>${pill(l.status)}</td>${sc2?`<td>${personCell(l.owner_id)}</td>`:''}
       ${board.trash?`<td class="stat">${esc(fmtWhen(l.deleted_at))}${l.deleted_by?' · '+esc(nameOf(l.deleted_by)):''}</td>`:`<td>${l.last_call_at?`${esc(fmtWhen(l.last_call_at))}<div class="sub">${l.attempts} call${l.attempts===1?'':'s'}</div>`:'<span class="muted">Never</span>'}</td><td class="stat">${esc(next)}</td>`}
       <td class="notecell">${note?`<span class="nd">${esc(fmtWhen(l.notes_at))}</span> ${esc(note.length>90?note.slice(0,90)+'…':note)}`:''}</td></tr>`}
@@ -1747,7 +1747,7 @@ const STATUS_ALIASES={new:'new',open:'new',leftmessage:'call1',leftsecondmessage
   engaged:'engaged',hasagency:'has_agency',needsrebooked:'needs_rebook'};
 const impStKey=v=>String(v||'').trim();
 // Names other systems use when nobody is known; they import as a blank name.
-const PLACEHOLDER_WORD=/^(unknown|don'?t|dont|know|n\/?a|na|none|null|tbd|-+|\?+)$/i;
+const PLACEHOLDER_WORD=/^(unknown|don'?t|dont|know|n\/?a|na|none|null|tbd|-+|\?+|\d+)$/i;
 const isPlaceholderName=v=>{const w=String(v||'').trim().split(/\s+/).filter(Boolean);return w.length>0&&w.every(x=>PLACEHOLDER_WORD.test(x))};
 function impGuessStatus(v){const k=norm(v);if(!k)return 'new';return STATUS_ALIASES[k]||''}
 // A date like 2024-08-06 or 8/6/2024, saved as noon that day.
