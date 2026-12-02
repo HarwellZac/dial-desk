@@ -31,7 +31,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 
 ## Database
 - `supabase-setup.sql` is the full schema: every table, RLS policy, trigger and function. It must stay safe to re-run (`if not exists`, `create or replace`, `drop policy if exists`).
-- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v28). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
+- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v29). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
 - To change the database:
   1. Write a new `supabase-vNN-<topic>.sql` with just the change (also re-runnable).
   2. Fold the same change into `supabase-setup.sql`.
@@ -103,7 +103,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 
 ## Version 28 (re-imports fill in missing details)
 - `import_leads(..., p_fill)`: when a row matches an existing lead, `p_fill` fills that lead's EMPTY fields (name only if both names are blank, title, phones, email, address, city, state, ZIP, industry, website, employees, revenue, LinkedIn, ZoomInfo ID, about) and adds missing `extra` keys; never overwrites values, status or owner. Returns `filled`. Import page checkbox `#impfill` (`imp.fill`, on by default).
-- `loadTable()` finds the real header row in report exports (first row within the top 25 with at least 60% of the widest row's cells) and drops footer rows (`isFooter`: totals/count/sum, Confidential, Copyright, rows with <2 cells). Placeholder names (`isPlaceholderName`: every word is unknown / don't / know / n/a / none / tbd ...) import as blank. `Company / Account` and `Zip/Postal Code` headers auto-map.
+- `loadTable()` finds the real header row in report exports (first row within the top 25 with at least 60% of the widest row's cells) and drops footer rows (`isFooter`: totals/count/sum, Confidential, Copyright, rows with <2 cells). Placeholder names (`isPlaceholderName`: every word is unknown / don't / know / n/a / none / tbd / a number) import as blank. Leads with no contact name show "Unknown" (Leads list, lead header, Company & contact); the name itself stays blank so a later fill-in import can add a real one. v29 cleared 8,587 Salesforce number-only names ("2" "3"). `Company / Account` and `Zip/Postal Code` headers auto-map.
 
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.
