@@ -81,6 +81,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 - Client and agency pages show an Invoices panel (every invoice on that client's/agency's deals) for `canFinance()` people: `finInvPanel()` + `loadFinInvPanel(box, deals)`; a row opens the deal in Finances.
 - Finance labels, titles and buttons use Title Case (every word capitalized).
 - Lists in the page: `ALLOCATIONS`, `ALLOC_SECONDARY`, `COM_PRESETS` (2, 3, 4, 7.5). Commission = manual amount, or deal amount × rate; "earned so far" = commission × share of the deal collected.
+- Finances list date filter (`#flby` Closed Date / Invoice Due Date / Paid Date, `#flrange`, `#flfrom/#flto`; `fin.lby/lrange/lfrom/lto`, `finDealIn`, `finInvIn`). With a due/paid date picked, Invoiced and Collected count only invoices in range. `rangeOf(r, from, to)` + `finDateOpts()` give presets, every quarter (`q:YYYY-N`) and year (`y:YYYY`) back to the oldest deal; Reports use the same list.
 - Reports (Finances > Reports): Receivables (aging, as of today), Collections (by paid date), Commissions, Allocations, Closed Won deals (by close date). Export CSV; no PDF yet.
 
 ## Version 24 (agencies, Needs Rebooked, Agreement Submitted, deleting)
