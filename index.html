@@ -467,7 +467,12 @@ tr.activerow td{background:#eef6ff;font-weight:700}
 .path button:last-child{border-radius:0 99px 99px 0;padding-right:18px;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,13px 50%)}
 .path button:hover:not(:disabled):not(.cur){background:var(--accent-soft);color:var(--accent)}
 .path button.done{background:var(--ok);color:#fff}
-.path button.cur{background:#0b3b8c;color:#fff}
+.path button.cur,.path button.on{background:#2563eb;color:#fff}
+.path button.done{background:#16a34a;color:#fff}
+.prodbox{padding:12px 16px;display:grid;gap:8px}.prodbox .k,.delivbox .k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.prodbox .checks label:has(input:disabled){cursor:default}
+.agfor b{font-weight:700}.agchk.dis{cursor:default}
+.rie{display:inline-block}dd .rie,.v .rie{display:block}
 .path button:disabled{cursor:default}.path button:disabled:not(.cur):not(.done){opacity:.55}
 .pathfoot{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border-radius:var(--r)}
 .pathfoot .cb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;font-weight:600}
@@ -930,7 +935,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-03-b';
+const APP_VERSION='2026-12-03-c';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -992,7 +997,8 @@ const roleLabel=r=>({owner:'Owner',admin:'Admin',salesperson:'Salesperson',calle
 // Finance (v22): the Finance role sees only the Finances tab. Owners always have Finance access; the Owner can switch it on for anyone else (profiles.finance).
 const isFinRole=()=>!!me&&me.role==='finance';
 const canFinance=()=>!!me&&me.role===me.realRole&&(me.role==='owner'||me.role==='finance'||!!me.finance);
-const canEditLead=l=>!!l&&!l.deleted_at&&(isAdmin()||l.owner_id===me.id||(isSales()&&l.sales_owner_id===me.id));
+// v30: salespeople and Owners/admins edit every lead; callers their own.
+const canEditLead=l=>!!l&&!l.deleted_at&&(canSell()||l.owner_id===me.id);
 const canConvert=l=>!!l&&!l.deleted_at&&l.status!=='converted'&&(canSell()||l.owner_id===me.id);
 const sc=s=>STATUSES[s]?'s-'+s:'s-none';
 const pill=s=>`<span class="pill ${sc(s)}">${esc(STATUSES[s]||s||'Unknown')}</span>`;
@@ -1214,8 +1220,11 @@ function renderHead(){
   const ph=p=>p?`${esc(fmtPhone(p))} <button class="copy" data-copy="${esc(digits(p))}">Copy</button>`:'';
   const own=l.owner_id===me.id;const canRe=!l.deleted_at&&l.status!=='converted'&&(isAdmin()||own);
   $('#lhead').className='panel '+sc(l.status);
-  // "Has Agency" box: this lead IS an agency. It shows who the agency represents right at the top.
-  const agBox=ce||l.is_agency?`<div class="agtop">${ce?`<label class="agchk ${l.is_agency?'on':''}" title="Tick if this lead is an advertising agency"><input type="checkbox" id="isagency" ${l.is_agency?'checked':''}>Has Agency</label>`:'<span class="agchk on">Agency</span>'}${l.is_agency?`<span class="agfor">Agency for: <b>${l.agency_for?esc(l.agency_for):'no clients named yet'}</b></span>`:''}</div>`:'';
+  // v30: an agency lead shows "Is Agency For: ..." (no box). Any other lead has a "Has Agency" box: ticking it saves the lead as
+  // Has Agency and opens the agency form; once it has an agency the box stays ticked and shows the agency's name.
+  const hasAg=!l.is_agency&&(l.status==='has_agency'||!!l.agency_name);
+  const agBox=l.is_agency?`<div class="agtop"><span class="agfor">Is Agency For: <b>${l.agency_for?esc(l.agency_for):'no clients named yet'}</b></span></div>`
+    :ce||hasAg?`<div class="agtop"><label class="agchk ${hasAg?'on':''} ${ce&&!hasAg&&l.status!=='converted'?'':'dis'}" title="${hasAg?'This company works through an agency':'Tick if this company works through an advertising agency'}"><input type="checkbox" id="hasagency" ${hasAg?'checked disabled':''} ${ce&&l.status!=='converted'?'':'disabled'}>Has Agency</label>${hasAg&&l.agency_name?`<span class="agfor">Agency: <b>${esc(l.agency_name)}</b>${ce?' <button class="linkbtn" id="agedit2">Edit</button>':''}</span>`:''}</div>`:'';
   const csz=esc([l.city,[l.state,l.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '));
   const strip=ce?`
       ${ecell('Direct phone','phone',ph(l.phone),'num')}${ecell('Mobile','mobile',ph(l.mobile),'num')}
@@ -1246,10 +1255,8 @@ function renderHead(){
   $('#lhead').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy,b));
   if(ce)wireInline($('#lhead'));
   if(canRe)$('#reassign').onclick=reassignForm;
-  if($('#isagency'))$('#isagency').onchange=async e=>{const on=e.target.checked;
-    const {error}=await sb.from('leads').update({is_agency:on}).eq('id',l.id);
-    if(error){e.target.checked=!on;return toast(/is_agency/.test(error.message||'')?'Run supabase-v24-agencies-rebook.sql in Supabase first.':friendly(error))}
-    cur.is_agency=on;renderHead();toast(on?'Marked as an agency':'No longer marked as an agency')};
+  if($('#hasagency'))$('#hasagency').onchange=e=>{if(!e.target.checked)return;e.target.checked=false;leadAgencyForm(true)};
+  if($('#agedit2'))$('#agedit2').onclick=()=>leadAgencyForm(false);
   renderUndoBar();
 }
 function renderAbout(){
@@ -1258,7 +1265,7 @@ function renderAbout(){
   const PEN='<svg class="ic iep" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
   const long=(l.about||'').length>260;
   const bio=l.about?esc(l.about):`<span class="add">${ce?'No bio from ZoomInfo yet. Click to add a line or two.':'No bio yet.'}</span>`;
-  const ag=l.agency_name?`<b>${esc(l.agency_name)}</b>${[l.agency_contact,l.agency_phone?fmtPhone(l.agency_phone):'',l.agency_email].filter(Boolean).map(x=>` <span class="muted">· ${esc(x)}</span>`).join('')}`
+  const ag=l.agency_name?`<b>${esc(l.agency_name)}</b>${[l.agency_contact,l.agency_phone?fmtPhone(l.agency_phone):'',l.agency_email,l.agency_address?'Address: '+l.agency_address:'',l.agency_billing_address?'Billing: '+l.agency_billing_address:''].filter(Boolean).map(x=>` <span class="muted">· ${esc(x)}</span>`).join('')}`
     :'<span class="muted">Direct</span>';
   // Callers don't have the Company & contact panel, so other imported ZoomInfo details show here too.
   const extra=isCaller()?Object.entries(l.extra||{}):[];
@@ -1275,23 +1282,26 @@ function renderAbout(){
   if(ce){wireInline(box);$('#agedit').onclick=()=>leadAgencyForm(false)}}
 // "Has Agency": who represents this company. logIt = also log the call as Has Agency.
 function leadAgencyForm(logIt){const l=cur;const id=l.id;
-  const F=[['agency_name','Agency name',1],['agency_contact','Contact at the agency'],['agency_phone','Phone'],['agency_email','Email']];
+  const F=[['agency_name','Agency name',1],['agency_contact','Contact at the agency'],['agency_phone','Phone'],['agency_email','Email'],['agency_address','Address',0,1],['agency_billing_address','Billing address',0,1]];
+  // Callers (and admins) log it as a call; a salesperson on someone else's lead just sets the status.
+  const viaCall=logIt&&(isAdmin()||l.owner_id===me.id||!l.owner_id);
   openModal(logIt?'Has Agency':'Agency details',`${logIt?'<p class="stat" style="margin:0">Who handles advertising for this company? This logs the call as <b>Has Agency</b>, saves the agency on this lead, adds the agency to your leads as a new lead that notes it represents this company, and adds it to the Agencies tab. It carries over to the deal when the appointment is set.</p>':''}
-    <div class="fgrid">${F.map(([k,lab,req])=>`<label class="f ${req?'wide':''}">${lab}${req?' <span class="req">*</span>':''}<input type="${k==='agency_email'?'email':'text'}" name="${k}" value="${esc(l[k]||'')}" ${req?'required':''} ${k==='agency_name'?'list="dl-agencies"':''}></label>`).join('')}
+    <div class="fgrid">${F.map(([k,lab,req,wide])=>`<label class="f ${req||wide?'wide':''}">${lab}${req?' <span class="req">*</span>':''}<input type="${k==='agency_email'?'email':'text'}" name="${k}" value="${esc(l[k]||'')}" ${req?'required':''} ${k==='agency_name'?'list="dl-agencies"':''}></label>`).join('')}
     <label class="f wide">Client <span class="req">*</span> <span class="hint">who this agency represents</span><input type="text" name="agency_client" required value="${esc(l.company||contactName(l))}"></label>
     ${logIt?`<label class="f wide">Note for this call <span class="hint">optional</span><textarea name="note">${esc(draft.note||'')}</textarea></label>`:''}</div>`,
     {submit:logIt?'Save as Has Agency':'Save agency',onSubmit:async fd=>{
       const patch={},prev={};F.forEach(([k])=>{const v=String(fd.get(k)||'').trim();if(v!==(l[k]||'')){patch[k]=v;prev[k]=l[k]||''}});
       let cid=null;
-      if(logIt){const {data,error}=await sb.rpc('log_call',{p_lead:id,p_status:'has_agency',p_note:String(fd.get('note')||'').trim(),p_callback:null,p_appt_at:null,p_appt_rep:''});
+      if(logIt&&!viaCall){patch.status='has_agency';prev.status=l.status}
+      if(viaCall){const {data,error}=await sb.rpc('log_call',{p_lead:id,p_status:'has_agency',p_note:String(fd.get('note')||'').trim(),p_callback:null,p_appt_at:null,p_appt_rep:''});
         if(error){toast(friendly(error));return false}cid=data;draft.note='';lastSaved={leadId:id,status:'has_agency',cid,at:new Date().toISOString()}}
-      if(Object.keys(patch).length){const {error}=await sb.from('leads').update(patch).eq('id',id);if(error){toast(friendly(error));return false}}
+      if(Object.keys(patch).length){const {error}=await sb.from('leads').update(patch).eq('id',id);if(error){toast(/agency_address|agency_billing|lead_source/.test(error.message||'')?'Run supabase-v30-sales-edit-agency.sql in Supabase first.':friendly(error));return false}}
       // The agency becomes its own lead for this caller (or is linked to the agency's lead if it already exists).
       let link=null,linkMsg='';
-      if(String(fd.get('agency_name')||'').trim()&&(logIt||!l.agency_lead_id||patch.agency_name)){
+      if(String(fd.get('agency_name')||'').trim()&&(logIt||!l.agency_lead_id||patch.agency_name||patch.agency_address!=null||patch.agency_billing_address!=null)){
         const {data,error}=await sb.rpc('link_agency_lead',{p_lead:id,p_client:String(fd.get('agency_client')||'').trim()||null});lookups.loaded=false;
         if(error){linkMsg=/link_agency_lead/i.test(error.message||'')?' (Run supabase-v19-the-arc.sql to add agencies as leads.)':' The agency lead wasn’t added: '+friendly(error)}
-        else if(data){link=data;linkMsg=data.created?` ${String(fd.get('agency_name')).trim()} was added to ${data.mine?'your':data.owner+'’s'} leads.`:` ${String(fd.get('agency_name')).trim()} is already a lead (${data.mine?'yours':data.owner+' has it'}), so it was noted there.`}}
+        else if(data){link=data;if(data.client_id)linkMsg=` ${(String(fd.get('agency_client')||'').trim()||l.company)} is on the Clients tab under the agency.`;linkMsg=(data.created?` ${String(fd.get('agency_name')).trim()} was added to ${data.mine?'your':data.owner+'’s'} leads.`:` ${String(fd.get('agency_name')).trim()} is already a lead (${data.mine?'yours':data.owner+' has it'}), so it was noted there.`)+linkMsg}}
       refreshBoardRow(id,logIt?{status:'has_agency',...patch}:patch);
       setTimeout(()=>selectLead(id),0);
       toast((logIt?'Saved as Has Agency.':'Agency saved.')+linkMsg,{undo:async()=>{if(link){const {error}=await sb.rpc('unlink_agency_lead',{p_lead:id,p_agency:link.id,p_created:!!link.created});if(error)throw error}
@@ -1323,10 +1333,11 @@ function renderDetails(){
       ${ed('phone',ph(l.phone))}${ed('mobile',ph(l.mobile))}${ed('company_phone',ph(l.company_phone))}
       ${ed('email',esc(l.email))}${ed('linkedin',li?`<a href="${esc(li)}" target="_blank" rel="noopener">Profile</a>`:esc(l.linkedin))}
       <div class="sep"></div>
+      ${canSell()||l.lead_source?rowE('Lead Source',{t:'leads',id:l.id,k:'lead_source',kind:'select',v:l.lead_source||'',label:'Lead Source',opts:[['','—'],...[...new Set([...LEAD_ORIGINS,l.lead_source].filter(Boolean))].map(v=>[v,v])]},esc(l.lead_source),canEdit&&canSell()):''}
       ${row('Added',esc(fmtFull(l.created_at)))}${row('Source',esc(l.source))}${l.zoominfo_id?row('ZoomInfo ID',esc(l.zoominfo_id)):''}
       ${extra.length?'<div class="sep"></div>'+extra.map(([k,v])=>ed(null,esc(v),k)).join(''):''}
     </dl></div>`;
-  if(canEdit){$('#editbtn').onclick=()=>{editing=true;renderDetails()};wireInline(p)}
+  if(canEdit){$('#editbtn').onclick=()=>{editing=true;renderDetails()};wireInline(p);const lid=l.id;wireRie(p,async()=>{if(cur?.id===lid)await selectLead(lid)})}
 }
 function renderUndoBar(){const u=lastUndo();const box=$('#lundo');if(!box)return;
   box.innerHTML=u?`<div class="undobar"><span>You changed <b>${esc(u.label)}</b>. Made a mistake?</span><button class="btn small" id="iundo"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button></div>`:'';
@@ -1684,9 +1695,10 @@ function openNewLead(){
   const ids=Object.values(people).filter(x=>x.active).map(x=>x.id);
   const assign=isAdmin()?`<label class="f wide">Assign to<select name="__owner"><option value="">Unassigned (assign later on Leads)</option>${ids.map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></label>`
     :`<p class="stat wide" style="margin:0">This lead will be yours.</p>`;
-  openModal('New Lead',`<div class="fgrid">${assign}${NEW_LEAD_FIELDS.map(fld).join('')}</div><p class="stat" style="margin:10px 0 0">Add at least a company or a contact name. Leads that match a phone or email already in The Ark can't be added twice.</p>`,
+  const srcSel=canSell()?`<label class="f wide">Lead Source<select name="lead_source">${opt('','Choose one','')}${LEAD_ORIGINS.map(v=>opt(v,v,'')).join('')}</select></label>`:'';
+  openModal('New Lead',`<div class="fgrid">${assign}${srcSel}${NEW_LEAD_FIELDS.map(fld).join('')}</div><p class="stat" style="margin:10px 0 0">Add at least a company or a contact name. Leads that match a phone or email already in The Ark can't be added twice.</p>`,
     {submit:'Add lead',onSubmit:async fd=>{
-      const rec={};NEW_LEAD_FIELDS.forEach(([k,l])=>{if(l)rec[k]=String(fd.get(k)||'').trim()});
+      const rec={};NEW_LEAD_FIELDS.forEach(([k,l])=>{if(l)rec[k]=String(fd.get(k)||'').trim()});if(canSell())rec.lead_source=String(fd.get('lead_source')||'');
       if(!rec.company&&!rec.first_name&&!rec.last_name){toast('Add a company or a contact name');return false}
       const owner=isAdmin()?(fd.get('__owner')||null):me.id;
       const {data,error}=await sb.rpc('create_lead',{p:rec,p_owner:owner});
@@ -1927,12 +1939,14 @@ const STAGE_PROB={prospecting:10,nurturing:25,proposal:75,agreement:90,closed_wo
 const CLOSED=['closed_won','closed_lost'];
 const TYPES={first_deal:'New Client',returning:'Returning Client',new_returning_agency:'New Client, Returning Agency'};
 // Client sources (stored in lead_source on deals, client_source on clients). "Call Center" is set automatically when a caller books the appointment.
-const LEAD_SOURCES=['Call Center','Self-Generated','Inbound','Website','Tradeshow','ZoomInfo','Agency'];
+const LEAD_SOURCES=['Call Center','Self-Generated','Inbound','Website','Tradeshow','ZoomInfo','Referral','Agency'];
+// Lead Source on a lead (New Lead form, Company & contact). A deal made from the lead takes it as its Client Source.
+const LEAD_ORIGINS=['Self-Generated','Website','Inbound','ZoomInfo','Tradeshow','Referral'];
 const AGENCY_SOURCES=['Call Center','Self-Generated','Inbound','Website','Tradeshow','ZoomInfo'];
 const sourceOptions=(list,sel)=>opt('','Choose one',sel||'')+[...new Set([sel,...list].filter(Boolean))].map(v=>opt(v,v,sel||'')).join('');
 // The main Owner (first Owner account) gets callers' dead-end leads. Other Owners (Dan) have the same access.
 const mainOwner=()=>Object.values(people).filter(p=>p.role==='owner').sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))[0]||null;
-const canEditClient=c=>!!c&&(isAdmin()||(isSales()&&(c.owner_id===me.id||c.created_by===me.id)));
+const canEditClient=c=>!!c&&canSell();
 // Billing and Content contacts: {name, phone, email} on deals, clients and agencies.
 const CONTACT_KINDS=[['billing_contact','Billing Contact'],['content_contact','Content Contact']];
 const ctText=c=>[c?.name,c?.phone?fmtPhone(c.phone):'',c?.email].filter(Boolean).join(' · ');
@@ -1953,7 +1967,7 @@ const ageDays=o=>Math.max(0,Math.floor(((o.closed_at?new Date(o.closed_at):new D
 const opt=(v,l,sel)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(l)}</option>`;
 const sellers=()=>Object.values(people).filter(p=>p.active&&['salesperson','admin','owner'].includes(p.role))
   .sort((a,b)=>(a.role==='salesperson'?0:1)-(b.role==='salesperson'?0:1)||nameOf(a.id).localeCompare(nameOf(b.id)));
-const canEditOpp=o=>!!o&&!o.deleted_at&&(isAdmin()||(isSales()&&(o.owner_id===me.id||o.created_by===me.id)));
+const canEditOpp=o=>!!o&&!o.deleted_at&&canSell();
 const shortMoney=n=>fmtMoney(String(Math.round(n)))||'$0';
 function parseAmount(v){const s=String(v??'').replace(/[$,\s]/g,'');if(!s)return null;const n=Number(s);return isFinite(n)&&n>=0?n:undefined}
 async function pageAll(mk){const out=[];for(let i=0;;i+=1000){const {data,error}=await mk().range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
@@ -1997,6 +2011,45 @@ function wireFollow(box,kind,rec,after){
   box.querySelectorAll('[data-fud]').forEach(b=>b.onclick=()=>{const t=new Date();t.setDate(t.getDate()+(+b.dataset.fud));save(ymd(t))});
   box.querySelectorAll('[data-fum]').forEach(b=>b.onclick=()=>{const t=new Date();const day=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+(+b.dataset.fum));t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));save(ymd(t))});
   const c=box.querySelector('#fuclear');if(c)c.onclick=()=>save(null)}
+
+/* ===================== Click to edit on deals, clients and agencies (v30) ===================== */
+// rie(spec, html, ed) shows a value that turns into a box when clicked. spec = {t: table, id, k: field, kind: text | money |
+// number | date | area | select, v: current value, opts: [[value, label]], max, blank (select may be empty = null), label}.
+const PENI='<svg class="ic iep" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+const RIE={};let rieN=0;
+function rie(spec,html,ed){if(!ed)return html||'';const n='r'+(++rieN);RIE[n]=spec;
+  return `<span class="ie rie" tabindex="0" data-rie="${n}" title="Click to edit">${html||'<span class="add">Click to add</span>'}${PENI}</span>`}
+const rowE=(k,spec,html,ed)=>`<dt>${k}</dt><dd>${ed?rie(spec,html,ed):(html||'<span class="muted">—</span>')}</dd>`;
+const cellE=(k,spec,html,ed)=>`<div><div class="k">${k}</div><div class="v">${ed?rie(spec,html,ed):(html||'<span class="none">—</span>')}</div></div>`;
+function wireRie(root,after){root.querySelectorAll('[data-rie]').forEach(el=>{
+  el.onclick=e=>{if(e.target.closest('a,button')&&!el.classList.contains('on'))return;startRie(el,after)};
+  el.onkeydown=e=>{if(e.key==='Enter'&&!el.classList.contains('on')){e.preventDefault();startRie(el,after)}}})}
+function startRie(el,after){if(el.classList.contains('on'))return;const s=RIE[el.dataset.rie];if(!s)return;el.classList.add('on');
+  const cur0=s.v??'';let inner;
+  if(s.kind==='select')inner=`<select class="iein">${(s.blank?opt('','—',String(cur0)):'')+s.opts.map(([v,l])=>opt(String(v),l,String(cur0))).join('')}</select>`;
+  else if(s.kind==='area')inner=`<textarea class="iein" rows="4">${esc(cur0)}</textarea>`;
+  else inner=`<input class="iein" type="${s.kind==='date'?'date':s.kind==='number'?'number':'text'}" ${s.kind==='money'?'inputmode="decimal" placeholder="0"':''} value="${esc(s.kind==='money'&&cur0!==''?Number(cur0).toLocaleString(undefined,{maximumFractionDigits:2}):cur0)}">`;
+  el.innerHTML=inner+`<div class="iehint">${s.kind==='area'?'Enter to save · Shift+Enter for a new line':s.kind==='select'?'Pick one to save':'Enter to save'} · Esc to cancel</div>`;
+  const inp=el.querySelector('.iein');inp.focus();if(inp.tagName==='INPUT'&&inp.type==='text')inp.select();let done=false;
+  const finish=async save=>{if(done)return;done=true;if(!save)return after();
+    let v=inp.value;
+    if(s.kind==='money'){v=parseAmount(v);if(v===undefined){toast('Enter the amount as a number, like 5000');return after()}}
+    else if(s.kind==='number'){v=v===''?null:Number(v);if(v!=null&&!(v>=0&&v<=(s.max??1e12))){toast('Enter a number'+(s.max?' from 0 to '+s.max:''));return after()}if(v!=null)v=Math.round(v)}
+    else if(s.kind==='date')v=v||null;
+    else if(s.kind==='select')v=v===''&&s.blank?null:v;
+    else v=v.trim();
+    const old=s.v===undefined?null:s.v;
+    const same=s.kind==='money'||s.kind==='number'?(old==null||old===''?null:Number(old))===(v==null?null:Number(v)):String(old??'')===String(v??'');
+    if(same)return after();
+    const patch={[s.k]:v},prev={[s.k]:old};
+    const {data,error}=await sb.from(s.t).update(patch).eq('id',s.id).select('id');
+    if(error){toast(/lead_source|address|billing/.test(error.message||'')&&/column|schema/.test(error.message||'')?'Run supabase-v30-sales-edit-agency.sql in Supabase first.':friendly(error));return after()}
+    if(Array.isArray(data)&&!data.length){toast('You can’t change this one.');return after()}
+    oppRows=null;lookups.loaded=false;ag.rows=[];await after();
+    toast(`${s.label||'Change'} saved`,{undo:async()=>{const {error}=await sb.from(s.t).update(prev).eq('id',s.id);if(error)throw error;oppRows=null;lookups.loaded=false;ag.rows=[];await after();toast('Put back')}})};
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!(inp.tagName==='TEXTAREA'&&e.shiftKey)){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
+  if(s.kind==='select')inp.onchange=()=>finish(true);
+  inp.onblur=()=>setTimeout(()=>finish(true),0)}
 
 /* ===================== Files (deals, clients, agencies) ===================== */
 // Files live in the private Supabase storage bucket "attachments"; the attachments table lists them.
@@ -2116,12 +2169,17 @@ async function openConvert(){
   const s=sellers();if(!s.length)return toast('Add a salesperson on the Team page first');
   const caller=!canSell();
   if(caller)return openApptSet(l,s);
-  const client=(l.company||contactName(l)).trim();
+  // An agency's deal is for the company it represents (the original lead), not the agency itself.
+  const client=(l.is_agency&&l.agency_for?l.agency_for.split(',')[0]:(l.company||contactName(l))).trim();
+  // Owners/admins say which CSR booked it, so the caller gets the appointment credit and bonus even when the Owner entered it.
+  const csrs=Object.values(people).filter(p=>p.active&&['caller','admin','owner'].includes(p.role)).sort((a,b)=>(a.role==='caller'?0:1)-(b.role==='caller'?0:1)||nameOf(a.id).localeCompare(nameOf(b.id)));
+  const csrDef=l.owner_id&&people[l.owner_id]?.role==='caller'?l.owner_id:me.id;
   const known=Object.values(lookups.clients).some(n=>n.toLowerCase().trim()===client.toLowerCase());
   const appt=l.appt_at?toLocalInput(new Date(l.appt_at)):'';
   const body=`<p class="stat" style="margin:0">${caller?'Great work! This books the appointment and hands the lead to the salesperson you choose as a new deal.':'This creates a deal owned by the salesperson you choose and marks the lead <b>Converted</b>.'} The lead's contact and company details carry over.</p>${agencyConvNote(l)}
    <div class="fgrid">
     <label class="f wide">Assign to salesperson <span class="req">*</span><select name="sales" required><option value="">Choose a salesperson</option>${s.map(p=>opt(p.id,nameOf(p.id)+(p.role==='salesperson'?'':' ('+roleLabel(p.role)+')'),'')).join('')}</select></label>
+    ${isAdmin()?`<label class="f wide">Booked by (CSR) <span class="hint">gets credit for the appointment and the $${APPT_BONUS} bonus when it shows</span><select name="csr">${csrs.map(p=>opt(p.id,nameOf(p.id)+(p.role==='caller'?'':' ('+roleLabel(p.role)+')'),csrDef)).join('')}</select></label>`:''}
     <label class="f">Appointment date and time ${caller?'<span class="req">*</span>':'<span class="hint">optional</span>'}<input type="datetime-local" name="appt" id="cappt" ${caller?'required':''} value="${esc(appt)}"></label>
     <label class="f">Follow Up date <span class="hint">defaults to the appointment day</span><input type="date" name="follow" id="cfollow" value="${esc(appt?appt.slice(0,10):'')}"></label>
     <label class="f wide">Deal Name <span class="req">*</span><input type="text" name="deal" required value="${esc(client+' - '+new Date().toLocaleDateString([],{month:'short',year:'numeric'}))}"></label>
@@ -2142,9 +2200,13 @@ async function openConvert(){
       p_follow_up:fd.get('follow')||(ap?ap.slice(0,10):null),p_appt_at:apAt?apAt.toISOString():null,
       p_description:String(fd.get('desc')||'').trim(),p_products:readProducts(fd)});
     if(error)throw error;
+    const csr=isAdmin()?String(fd.get('csr')||''):'';let csrMsg='';
+    if(csr&&csr!==me.id){const r1=await sb.from('opportunities').update({converted_by:csr}).eq('lead_id',lid).eq('converted_by',me.id).is('deleted_at',null);
+      const r2=await sb.from('leads').update({converted_by:csr}).eq('id',lid);
+      csrMsg=r1.error||r2.error?' (The CSR couldn’t be changed: '+friendly(r1.error||r2.error)+')':` · ${nameOf(csr)} gets the credit`}
     lookups.loaded=false;oppRows=null;refreshBoardRow(lid,{status:'converted',sales_owner_id:sid});await reloadLead(lid);
     if(caller)thxBurst();
-    toast(caller?`Appointment booked and sent to ${nameOf(sid)}`:`Converted and assigned to ${nameOf(sid)}`,{undo:async()=>{const {error}=await sb.rpc('unconvert_lead',{p_lead:lid});if(error)throw error;oppRows=null;await reloadLead(lid);toast('Undone')}});
+    toast((caller?`Appointment booked and sent to ${nameOf(sid)}`:`Converted and assigned to ${nameOf(sid)}`)+csrMsg,{undo:async()=>{const {error}=await sb.rpc('unconvert_lead',{p_lead:lid});if(error)throw error;oppRows=null;await reloadLead(lid);toast('Undone')}});
   }});
   const ca=$('#cappt'),cf=$('#cfollow');let touched=false;cf.oninput=()=>touched=true;ca.oninput=()=>{if(!touched)cf.value=ca.value.slice(0,10)};
 }
@@ -2251,7 +2313,8 @@ async function openOpp(id){
   if(o.error||!o.data){box.innerHTML=`<div class="panel empty"><h3>That deal isn’t available</h3><button class="btn" id="oback">Back to deals</button></div>`;$('#oback').onclick=()=>loadOpps();return}
   let lead=null;if(o.data.lead_id){const r=await sb.from('leads').select('id,company,first_name,last_name,converted_at').eq('id',o.data.lead_id).maybeSingle();lead=r.data}
   const filter=opp.cur?.o?.id===id?opp.cur.filter:'all';
-  opp.cur={o:o.data,notes:n.data||[],hist:h.data||[],contacts:ct.data||[],lead,filter,noteText:''};
+  const allN=n.data||[];
+  opp.cur={o:o.data,notes:allN.filter(x=>x.kind!=='deliverable'),deliv:allN.filter(x=>x.kind==='deliverable'),hist:h.data||[],contacts:ct.data||[],lead,filter,noteText:'',delivText:opp.cur?.o?.id===id?opp.cur.delivText||'':''};
   renderOppDetail();window.scrollTo({top:0});
 }
 const cellS=(k,v)=>`<div><div class="k">${k}</div><div class="v">${v||'<span class="none">—</span>'}</div></div>`;
@@ -2259,38 +2322,46 @@ function renderOppDetail(){
   const {o,lead,contacts}=opp.cur;const ed=canEditOpp(o);const c=o.client||{};const box=$('#opp-detail');
   const liveCts=contacts.filter(x=>!x.deleted_at),goneCts=contacts.filter(x=>x.deleted_at);
   const row=(k,v)=>`<dt>${k}</dt><dd>${v||'<span class="muted">—</span>'}</dd>`;const wu=webUrl(c.website);const si=STAGE_ORDER.indexOf(o.stage);
+  // v30: click any value to change it (deal fields on the deal, client fields on the client, agency fields on the agency).
+  const D=(k,kind,extra={})=>({t:'opportunities',id:o.id,k,kind,v:o[k],label:OPP_LABELS[k]||k,...extra});
+  const ce=canEditClient(c)&&!!c.id,ae=canSell()&&!!o.agency&&!o.deleted_at;
+  const C=(k,label,kind='text')=>({t:'clients',id:c.id,k,kind,v:c[k]??'',label});
+  const A=(k,label,kind='text',extra={})=>({t:'agencies',id:o.agency?.id,k,kind,v:o.agency?.[k]??'',label,...extra});
+  const srcOpts=[...new Set([...LEAD_SOURCES,o.lead_source].filter(Boolean))].map(v=>[v,v]);
+  const typeOpts=Object.entries(TYPES);
   box.innerHTML=`<div class="actions"><button class="btn ghost" id="oback">← All deals</button></div>
    ${o.reverted_at?`<div class="banner"><span>This deal was sent back to a lead ${esc(fmtWhen(o.reverted_at))}${o.reverted_by?' by '+esc(nameOf(o.reverted_by)):''}. To make it a deal again, convert the lead again.</span></div>`
      :o.deleted_at?`<div class="banner"><span>This deal was deleted ${esc(fmtWhen(o.deleted_at))}.</span>${isAdmin()?'<button class="btn small" id="orestore">Restore</button>':''}</div>`:''}
    <div class="panel g-${o.stage}">
-     <div class="oh"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2>${esc(o.deal_name)}</h2>${stagePill(o.stage)}<span class="tag2">${esc(TYPES[o.type]||'')}</span></div>
+     <div class="oh"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2>${rie(D('deal_name','text',{label:'Deal Name'}),esc(o.deal_name),ed)}</h2>${stagePill(o.stage)}<span class="tag2">${esc(TYPES[o.type]||'')}</span></div>
        <div style="margin-top:4px;font-size:14.5px">Client: <b>${esc(c.name||'')}</b> · Agency: <b>${esc(agencyName(o))}</b></div></div>
        <div class="actions">${ed?'<button class="btn soft" id="oedit"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Edit deal</button>':''}${canFinance()&&o.stage==='closed_won'&&!o.deleted_at?'<button class="btn" id="ofin"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>Finances</button>':''}${canRevert(o)?'<button class="btn" id="orevert" title="Send this deal back to the caller as a lead"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Revert to lead</button>':''}${isAdmin()&&!o.deleted_at?'<button class="btn danger" id="odel">Delete</button>':''}</div></div>
      <div class="strip">
-       ${cellS('Amount',esc(money(o.amount)))}${cellS('Probability',o.probability+'%')}${cellS('Follow Up',followCell(o))}${cellS('Age',ageDays(o)+' day'+(ageDays(o)===1?'':'s'))}
-       ${cellS('Owner',o.owner_id?personCell(o.owner_id):'')}${cellS('Client Source',esc(o.lead_source))}${cellS('Created',esc(fmtWhen(o.created_at))+(o.created_by?' by '+esc(nameOf(o.created_by)):''))}
+       ${cellE('Amount',D('amount','money',{label:'Amount'}),esc(money(o.amount)),ed)}${cellE('Probability',D('probability','number',{max:100,label:'Probability'}),o.probability+'%',ed)}${cellS('Follow Up',followCell(o))}${cellS('Age',ageDays(o)+' day'+(ageDays(o)===1?'':'s'))}
+       ${cellE('Owner',D('owner_id','select',{opts:[...new Set([...sellers().map(p=>p.id),o.owner_id].filter(Boolean))].map(id=>[id,nameOf(id)]),label:'Deal Owner'}),o.owner_id?personCell(o.owner_id):'',ed&&isAdmin())}${cellE('Client Source',D('lead_source','select',{opts:[['','—'],...srcOpts],label:'Client Source'}),esc(o.lead_source),ed)}${cellS('Created',esc(fmtWhen(o.created_at))+(o.created_by?' by '+esc(nameOf(o.created_by)):''))}
        ${cellS('Last edited',o.updated_by?esc(fmtWhen(o.updated_at))+' by '+esc(nameOf(o.updated_by)):'Not edited yet')}
      </div>
      <div class="path">${STAGE_ORDER.map((k,i)=>`<button type="button" data-stage="${k}" class="${k===o.stage?'on':(i<si&&!CLOSED.includes(o.stage)?'done':'')}" ${ed&&k!==o.stage&&canStage(o,k)?'':'disabled'} title="${ed&&k!==o.stage?(canStage(o,k)?'Move to '+STAGES[k]:'Only an Owner or admin can change Closed Won'):''}">${STAGES[k]}</button>`).join('')}</div>
    </div>
    ${o.deleted_at?'':followBox(o,ed,CLOSED.includes(o.stage))}
    ${o.lead_id||o.converted_by?apptBox(o,ed):''}
-   ${lead?`<div class="convbox"><span>Converted from a lead by <b>${esc(nameOf(o.converted_by))}</b> on ${esc(fmtFull(lead.converted_at||o.created_at))}.</span><span><button class="linkbtn" id="olead">Open the original lead: ${esc(lead.company||contactName(lead))}</button></span></div>`:''}
+   ${productsBox(o,ed)}
    <div class="ocols">
     <div class="ocol"><div class="panel"><div class="panel-h"><h3>Deal details</h3>${ed?'<button class="btn small soft" id="oedit2">Edit</button>':''}</div><div class="panel-b"><dl class="kv">
-      ${row('Deal Name',esc(o.deal_name))}${row('Client Name',esc(c.name))}${row('Agency',esc(agencyName(o)))}${row('Deal Type',esc(TYPES[o.type]))}${row('Stage',stagePill(o.stage))}${row('Probability',o.probability+'%')}
-      ${row('Amount',esc(money(o.amount)))}${row('Follow Up',followCell(o))}${row('Client Source',esc(o.lead_source))}
-      ${row('Products',(o.products||[]).map(p=>`<span class="tag2">${esc(p)}</span>`).join(' '))}${row('Owner',o.owner_id?personCell(o.owner_id):'')}
+      ${rowE('Deal Name',D('deal_name','text',{label:'Deal Name'}),esc(o.deal_name),ed)}${row('Client Name',esc(c.name))}${row('Agency',esc(agencyName(o)))}${rowE('Deal Type',D('type','select',{opts:typeOpts,label:'Deal Type'}),esc(TYPES[o.type]),ed)}${row('Stage',stagePill(o.stage))}${rowE('Probability',D('probability','number',{max:100,label:'Probability'}),o.probability+'%',ed)}
+      ${rowE('Amount',D('amount','money',{label:'Amount'}),esc(money(o.amount)),ed)}${row('Follow Up',followCell(o))}${rowE('Client Source',D('lead_source','select',{opts:[['','—'],...srcOpts],label:'Client Source'}),esc(o.lead_source),ed)}
+      ${row('Owner',o.owner_id?personCell(o.owner_id):'')}
       <div class="sep"></div>${row('Billing Contact',ctHtml(o.billing_contact))}${row('Content Contact',ctHtml(o.content_contact))}
-      <div class="sep"></div>${row('Description',o.description?`<span style="white-space:pre-wrap">${esc(o.description)}</span>`:'')}
-    </dl></div></div>${filesPanel()}</div>
+      <div class="sep"></div>${rowE('Description',D('description','area',{label:'Description'}),o.description?`<span style="white-space:pre-wrap">${esc(o.description)}</span>`:'',ed)}
+    </dl></div></div>${filesPanel()}<div class="panel delivbox" id="odeliv"></div></div>
     <div class="panel"><div class="panel-h"><h3>Client &amp; contacts</h3>${canSell()?'<div class="actions">'+(canEditClient(c)?'<button class="btn small soft" id="cedit">Edit client</button>':'')+(o.agency?'<button class="btn small soft" id="aedit">Edit agency</button>':'')+'</div>':''}</div><div class="panel-b"><dl class="kv">
-      ${row('Client Name',`<button class="linkbtn" id="oclient" title="Open this client">${esc(c.name)}</button>`)}${row('Client Owner',c.owner_id?personCell(c.owner_id):'')}${row('Phone',c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'')}${row('Website',wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'')}
-      ${row('Industry',esc(c.industry))}${row('Employees',esc(c.employees))}${row('Annual Revenue',esc(fmtMoney(c.revenue)))}
-      ${row('Address',esc([c.address,[c.city,[c.state,c.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.country].filter(Boolean).join(', ')))}
+      ${row('Client Name',`<button class="linkbtn" id="oclient" title="Open this client">${esc(c.name)}</button>`)}${row('Client Owner',c.owner_id?personCell(c.owner_id):'')}${rowE('Phone',C('phone','Phone'),c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'',ce)}${rowE('Website',C('website','Website'),wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'',ce)}
+      ${rowE('Industry',C('industry','Industry'),esc(c.industry),ce)}${rowE('Employees',C('employees','Employees'),esc(c.employees),ce)}${rowE('Annual Revenue',C('revenue','Annual Revenue'),esc(fmtMoney(c.revenue)),ce)}
+      ${ce?rowE('Street',C('address','Street'),esc(c.address),ce)+rowE('City',C('city','City'),esc(c.city),ce)+rowE('State',C('state','State'),esc(c.state),ce)+rowE('Zip',C('zip','Zip'),esc(c.zip),ce)
+        :row('Address',esc([c.address,[c.city,[c.state,c.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.country].filter(Boolean).join(', ')))}
       ${c.description?row('About',`<span style="white-space:pre-wrap">${esc(c.description)}</span>`):''}
       ${row('Client Billing',ctHtml(c.billing_contact))}${row('Client Content',ctHtml(c.content_contact))}
-      ${o.agency?'<div class="sep"></div>'+row('Agency',`<button class="linkbtn" id="oagency">${esc(o.agency.name)}</button>`)+row('Agency Source',esc(o.agency.source||''))+row('Agency contact',esc(o.agency.contact_name))+row('Agency phone',o.agency.phone?`<span class="mono">${esc(fmtPhone(o.agency.phone))}</span>`:'')+row('Agency email',esc(o.agency.email))+row('Agency Billing',ctHtml(o.agency.billing_contact))+row('Agency Content',ctHtml(o.agency.content_contact)):''}
+      ${o.agency?'<div class="sep"></div>'+row('Agency',`<button class="linkbtn" id="oagency">${esc(o.agency.name)}</button>`)+rowE('Agency Source',A('source','Agency Source','select',{opts:[['','—'],...[...new Set([...AGENCY_SOURCES,o.agency.source].filter(Boolean))].map(v=>[v,v])]}),esc(o.agency.source||''),ae)+rowE('Agency contact',A('contact_name','Agency contact'),esc(o.agency.contact_name),ae)+rowE('Agency phone',A('phone','Agency phone'),o.agency.phone?`<span class="mono">${esc(fmtPhone(o.agency.phone))}</span>`:'',ae)+rowE('Agency email',A('email','Agency email'),esc(o.agency.email),ae)+rowE('Agency address',A('address','Agency address'),esc(o.agency.address),ae)+rowE('Billing address',A('billing_address','Billing address'),esc(o.agency.billing_address),ae)+row('Agency Billing',ctHtml(o.agency.billing_contact))+row('Agency Content',ctHtml(o.agency.content_contact)):''}
     </dl>
       <div class="sep" style="border-top:1px dashed var(--line)"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="eyebrow">Contacts${liveCts.length?' · '+liveCts.length:''}</span>${ed?'<button class="btn small soft" id="ctadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add contact</button>':''}</div>
@@ -2298,7 +2369,8 @@ function renderOppDetail(){
       ${goneCts.length?`<details><summary class="stat" style="cursor:pointer">Removed contacts (${goneCts.length})</summary><div class="cts" style="margin-top:8px">${goneCts.map(ct=>contactCard(ct,ed)).join('')}</div></details>`:''}
     </div></div>
     <div class="panel" id="onotes"></div>
-   </div>`;
+   </div>
+   ${lead?`<div class="convbox"><span>Converted from a lead by <b>${esc(nameOf(o.converted_by))}</b> on ${esc(fmtFull(lead.converted_at||o.created_at))}.</span><span><button class="linkbtn" id="olead">Open the original lead: ${esc(lead.company||contactName(lead))}</button></span></div>`:''}`;
   $('#oback').onclick=()=>{showOppList();if(oppRows)renderOpps();else loadOpps()};
   if(ed){$('#oedit').onclick=()=>openOppForm(o);$('#oedit2').onclick=()=>openOppForm(o)}
   if(isAdmin()&&!o.deleted_at)$('#odel').onclick=()=>deleteOpp(o);
@@ -2318,8 +2390,34 @@ function renderOppDetail(){
     box.querySelectorAll('[data-ctedit]').forEach(b=>b.onclick=()=>openContactForm(contacts.find(x=>x.id===b.dataset.ctedit)));
     box.querySelectorAll('[data-ctdel]').forEach(b=>b.onclick=()=>setContactRemoved(b.dataset.ctdel,true));
     box.querySelectorAll('[data-ctrestore]').forEach(b=>b.onclick=()=>setContactRemoved(b.dataset.ctrestore,false))}
-  renderOppNotes();
+  renderOppNotes();renderDeliverables();
+  wireRie(box,()=>openOpp(o.id));
+  box.querySelectorAll('[data-prod]').forEach(cb=>cb.onchange=()=>saveProducts(o,[...box.querySelectorAll('[data-prod]:checked')].map(x=>x.dataset.prod)));
 }
+// Products: tick the boxes right on the deal (same list as every other deal).
+function productsBox(o,ed){const sel=o.products||[];
+  const opts=[...new Set([...DEFAULT_PRODUCTS,...(oppRows||[]).flatMap(x=>x.products||[]).filter(p=>!RETIRED_PRODUCTS.includes(p)),...sel])];
+  return `<div class="panel prodbox"><span class="k">Products</span><div class="checks">${opts.map(p=>`<label><input type="checkbox" data-prod="${esc(p)}" ${sel.includes(p)?'checked':''} ${ed?'':'disabled'}>${esc(p)}</label>`).join('')}</div></div>`}
+async function saveProducts(o,list){const prev=o.products||[];
+  const {error}=await sb.from('opportunities').update({products:list}).eq('id',o.id);if(error){toast(friendly(error));return openOpp(o.id)}
+  oppRows=null;o.products=list;
+  toast('Products saved',{undo:async()=>{const {error}=await sb.from('opportunities').update({products:prev}).eq('id',o.id);if(error)throw error;oppRows=null;openOpp(o.id);toast('Products put back')}})}
+// Deliverable Whiteboard: dated list of deliverables completed on the deal (opp_notes with kind 'deliverable').
+function renderDeliverables(){
+  const p=$('#odeliv');if(!p)return;const c=opp.cur;const ed=canEditOpp(c.o);const list=c.deliv||[];const live=list.filter(n=>!n.deleted_at).length;
+  p.innerHTML=`<div class="panel-h"><h3>Deliverable Whiteboard${live?' · '+live:''}</h3></div>
+   <div class="panel-b">${ed?`<div class="composer"><textarea id="odbody" placeholder="List a deliverable that’s done, e.g. 30-second spot aired on TBN Linear…">${esc(c.delivText||'')}</textarea><div class="row"><span class="stat">Stamped with the date and your name · Ctrl+Enter to add</span><button class="btn primary small" id="odadd">Add deliverable</button></div></div>`:''}
+   ${list.length?`<ul class="tl">${list.map(n=>noteItem(n)).join('')}</ul>`:'<p class="stat" style="margin:0">No deliverables listed yet.</p>'}</div>`;
+  const reload=()=>openOpp(c.o.id);
+  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('set_note_deleted',{p_kind:'opp',p_id:+b.dataset.del,p_deleted:true});if(error)return toast(friendly(error));await reload();toast('Deliverable deleted. It stays on the board, struck through.')});
+  p.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('set_note_deleted',{p_kind:'opp',p_id:+b.dataset.restore,p_deleted:false});if(error)return toast(friendly(error));await reload();toast('Deliverable restored')});
+  p.querySelectorAll('[data-nedit]').forEach(b=>b.onclick=()=>{const n=list.find(x=>x.id===+b.dataset.nedit);if(n)openNoteEdit('opp',n.id,n.body,reload)});
+  if(ed){const ta=$('#odbody');ta.oninput=()=>c.delivText=ta.value;ta.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addDeliverable()}};$('#odadd').onclick=addDeliverable}}
+async function addDeliverable(){
+  const c=opp.cur;const body=String(c.delivText||'').trim();if(!body)return toast('Type the deliverable first');
+  const {data,error}=await sb.from('opp_notes').insert({opp_id:c.o.id,author_id:me.id,body,kind:'deliverable'}).select().single();
+  if(error)return toast(/kind/.test(error.message||'')?'Run supabase-v30-sales-edit-agency.sql in Supabase first.':friendly(error));
+  c.deliv.unshift(data);c.delivText='';renderDeliverables();toast('Deliverable added')}
 function contactCard(ct,ed){const gone=!!ct.deleted_at;
   return `<div class="ct ${gone?'gone':''}"><div class="ctop"><span><b>${esc(ct.name||'Unnamed contact')}</b>${ct.title?` <span class="muted">· ${esc(ct.title)}</span>`:''}</span>
     ${ed?(gone?`<button class="btn small" data-ctrestore="${ct.id}">Restore</button>`:`<span class="actions"><button class="btn small ghost" data-ctedit="${ct.id}">Edit</button><button class="btn small ghost danger" data-ctdel="${ct.id}">Remove</button></span>`):''}</div>
@@ -2452,6 +2550,8 @@ async function openOppForm(o,pre={}){
    <label class="f">Amount<span class="money"><i>$</i><input type="text" name="amount" inputmode="decimal" placeholder="0" value="${o?.amount!=null?Number(o.amount).toLocaleString(undefined,{maximumFractionDigits:2}):''}"></span></label>
    <label class="f">Follow Up <span class="hint">date to check back</span><input type="date" name="follow_up_date" value="${esc(o?.follow_up_date||'')}"></label>
    <label class="f">Client Source<select name="lead_source">${sourceOptions(LEAD_SOURCES,src)}</select></label>
+   ${isNew&&isAdmin()?`<label class="f">Booked by (CSR) <span class="hint">optional · puts it on the Appointments sheet for that caller's credit and bonus</span><select name="csr">${opt('','Nobody (not booked by a caller)','')}${Object.values(people).filter(p=>p.active&&['caller','admin','owner'].includes(p.role)).sort((a,b)=>(a.role==='caller'?0:1)-(b.role==='caller'?0:1)||nameOf(a.id).localeCompare(nameOf(b.id))).map(p=>opt(p.id,nameOf(p.id),'')).join('')}</select></label>
+   <label class="f">Appointment date <span class="hint">optional</span><input type="datetime-local" name="appt_at"></label>`:''}
    ${productsField(o?.products||[])}
    <label class="f wide">Description<textarea name="description">${esc(o?.description||'')}</textarea></label>
    ${contactFields(o||{})}
@@ -2475,6 +2575,8 @@ async function openOppForm(o,pre={}){
     if(isAdmin())rec.owner_id=fd.get('owner_id');
     lookups.loaded=false;
     if(isNew){rec.owner_id=rec.owner_id||me.id;rec.created_by=me.id;
+      if(isAdmin()&&fd.get('csr'))rec.converted_by=fd.get('csr');
+      if(isAdmin()&&fd.get('appt_at')){const d=new Date(String(fd.get('appt_at')));if(!isNaN(d)){rec.appt_at=d.toISOString();rec.appt_company=cn}}
       const {data,error}=await sb.from('opportunities').insert(rec).select('id').single();if(error)throw error;
       const ct={};CT_FIELDS.forEach(([k])=>ct[k]=t('ct_'+k));
       if(Object.values(ct).some(Boolean)){const {error:e2}=await sb.from('opp_contacts').insert({...ct,opp_id:data.id,created_by:me.id});if(e2)toast('Deal created, but the contact wasn’t saved: '+friendly(e2))}
@@ -2529,10 +2631,10 @@ async function openClientForm(c,after,pre={}){
   if(isNew&&pre.agency)$('#mform').querySelector('[name=agency]').dispatchEvent(new Event('change'));
 }
 // Add or edit an agency.
-const AGENCY_F=[['name','Agency Name'],['contact_name','Contact name'],['phone','Phone'],['email','Email'],['website','Website']];
+const AGENCY_F=[['name','Agency Name'],['contact_name','Contact name'],['phone','Phone'],['email','Email'],['website','Website'],['address','Address',1],['billing_address','Billing Address',1]];
 function openAgencyForm(a,after){
   const isNew=!a;a=a||{};
-  const body=`<div class="fgrid">${AGENCY_F.map(([k,l])=>`<label class="f">${l}${k==='name'?' <span class="req">*</span>':''}<input type="${k==='email'?'email':'text'}" name="${k}" value="${esc(a[k]||'')}" ${k==='name'?'required':''}></label>`).join('')}
+  const body=`<div class="fgrid">${AGENCY_F.map(([k,l,w])=>`<label class="f ${w?'wide':''}">${l}${k==='name'?' <span class="req">*</span>':''}<input type="${k==='email'?'email':'text'}" name="${k}" value="${esc(a[k]||'')}" ${k==='name'?'required':''}></label>`).join('')}
     <label class="f">Agency Source<select name="source">${sourceOptions(AGENCY_SOURCES,a.source||'')}</select></label>
     <label class="f wide">Client <span class="hint">who this agency represents · separate several with commas</span><input type="text" name="agency_for" list="dl-clients" value="${esc(a.agency_for||'')}" autocomplete="off"></label>
     ${contactFields(a)}</div>`;
@@ -2594,6 +2696,7 @@ async function openClient(id){
   const keep=cl.cur?.c?.id===id?cl.cur:null;
   cl.cur={c,deals,notes:notes.error?[]:(notes.data||[]),notesErr:notes.error,hist:(h.data||[]).filter(x=>x.action!=='created'),filter:keep?.filter||'all',noteText:keep?.noteText||''};const ed=canEditClient(c);const a=agencyById(c.agency_id);const st=clStats(id);const wu=webUrl(c.website);
   const row=(k,v)=>`<dt>${k}</dt><dd>${v||'<span class="muted">—</span>'}</dd>`;
+  const C=(k,label,kind='text',x={})=>({t:'clients',id:c.id,k,kind,v:c[k]??'',label,...x});
   const seen=new Set();const people2=(cts.data||[]).filter(ct=>{const k=(ct.email||ct.name||ct.phone||'').toLowerCase().trim();if(!k||seen.has(k))return false;seen.add(k);return true});
   const CL_LABELS={...OPP_LABELS,name:'Client Name',phone:'Phone',website:'Website',industry:'Industry',employees:'Employees',revenue:'Annual Revenue',address:'Street',city:'City',state:'State',zip:'Zip',country:'Country',description:'Description',owner_id:'Client Owner',agency_id:'Agency',client_source:'Client Source',client_type:'Deal Type',follow_up_date:'Follow Up'};
   box.innerHTML=`<div class="actions"><button class="btn ghost" id="clback">← All clients</button></div>
@@ -2605,11 +2708,11 @@ async function openClient(id){
     ${ed?'':'<p class="stat" style="margin:0">Only '+esc(c.owner_id?nameOf(c.owner_id):'the owner')+' or an admin can change this client.</p>'}
     <div class="ocols">
       <div class="ocol"><div class="panel"><div class="panel-h"><h3>Client details</h3></div><div class="panel-b"><dl class="kv">
-        ${row('Client Name',esc(c.name))}${row('Agency',a?esc(a.name):'Direct')}${row('Client Owner',c.owner_id?personCell(c.owner_id):'')}${row('Deal Type',esc(TYPES[c.client_type]||''))}${row('Client Source',esc(c.client_source))}${row('Follow Up',c.follow_up_date?esc(fmtDate(c.follow_up_date)):'')}
-        <div class="sep"></div>${row('Phone',c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'')}${row('Website',wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'')}
-        ${row('Industry',esc(c.industry))}${row('Employees',esc(c.employees))}${row('Annual Revenue',esc(fmtMoney(c.revenue)))}
-        ${row('Address',esc([c.address,[c.city,[c.state,c.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.country].filter(Boolean).join(', ')))}
-        ${c.description?row('About',`<span style="white-space:pre-wrap">${esc(c.description)}</span>`):''}
+        ${rowE('Client Name',C('name','Client Name'),esc(c.name),ed)}${row('Agency',a?esc(a.name):'Direct')}${rowE('Client Owner',C('owner_id','Client Owner','select',{opts:[...new Set([...sellers().map(p=>p.id),c.owner_id].filter(Boolean))].map(x=>[x,nameOf(x)])}),c.owner_id?personCell(c.owner_id):'',ed&&isAdmin())}${rowE('Deal Type',C('client_type','Deal Type','select',{opts:Object.entries(TYPES)}),esc(TYPES[c.client_type]||''),ed)}${rowE('Client Source',C('client_source','Client Source','select',{opts:[['','—'],...[...new Set([...LEAD_SOURCES,c.client_source].filter(Boolean))].map(v=>[v,v])]}),esc(c.client_source),ed)}${row('Follow Up',c.follow_up_date?esc(fmtDate(c.follow_up_date)):'')}
+        <div class="sep"></div>${rowE('Phone',C('phone','Phone'),c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'',ed)}${rowE('Website',C('website','Website'),wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'',ed)}
+        ${rowE('Industry',C('industry','Industry'),esc(c.industry),ed)}${rowE('Employees',C('employees','Employees'),esc(c.employees),ed)}${rowE('Annual Revenue',C('revenue','Annual Revenue'),esc(fmtMoney(c.revenue)),ed)}
+        ${rowE('Street',C('address','Street'),esc(c.address),ed)}${rowE('City',C('city','City'),esc(c.city),ed)}${rowE('State',C('state','State'),esc(c.state),ed)}${rowE('Zip',C('zip','Zip'),esc(c.zip),ed)}${rowE('Country',C('country','Country'),esc(c.country),ed)}
+        ${rowE('About',C('description','About','area'),c.description?`<span style="white-space:pre-wrap">${esc(c.description)}</span>`:'',ed)}
       </dl></div></div>${filesPanel()}</div>
       <div class="ocol"><div class="panel"><div class="panel-h"><h3>Contacts</h3></div><div class="panel-b"><dl class="kv">
         ${row('Billing Contact',ctHtml(c.billing_contact))}${row('Content Contact',ctHtml(c.content_contact))}
@@ -2632,7 +2735,7 @@ async function openClient(id){
   box.querySelectorAll('tr[data-opp]').forEach(tr=>tr.onclick=()=>openOpp(tr.dataset.opp));
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy,b));
   cl.labels=CL_LABELS;renderClientNotes();
-  wireFollow(box,'client',c,()=>openClient(id));loadFiles('client',id,ed);loadFinInvPanel(box,deals);if(!keep)window.scrollTo({top:0})}
+  wireFollow(box,'client',c,()=>openClient(id));wireRie(box,()=>openClient(id));loadFiles('client',id,ed);loadFinInvPanel(box,deals);if(!keep)window.scrollTo({top:0})}
 // Notes & history on a client: dated notes plus every edit to the client.
 function renderClientNotes(){
   const p=$('#clnotes');const c=cl.cur;if(!p||!c)return;const ed=canEditClient(c.c);
@@ -3365,8 +3468,13 @@ async function openAgency(id){
         ${!direct&&canSell()?'<button class="btn" id="agnewcl"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New client</button><button class="btn primary" id="agnewdeal"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New deal</button>':''}</div></div>
       <div class="strip">${cellS('Clients',fmtN(groups.length))}${cellS('Deals',fmtN(st.deals))}${cellS('Open pipeline',(money(st.open)||'$0')+` <span class="muted">· ${st.openN} open</span>`)}${cellS('Closed won',(money(st.won)||'$0')+` <span class="muted">· ${st.wonN} won</span>`)}</div></div>
     ${direct?'':`<div class="ocols" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="panel"><div class="panel-h"><h3>Agency contacts</h3></div><div class="panel-b"><dl class="kv">
-        ${[['Agency Source',esc(a.source||'')],['Main contact',esc([a.contact_name,fmtPhone(a.phone),a.email].filter(Boolean).join(' · '))],['Billing Contact',ctHtml(a.billing_contact)],['Content Contact',ctHtml(a.content_contact)],['Website',webUrl(a.website)?`<a href="${esc(webUrl(a.website))}" target="_blank" rel="noopener">${esc(a.website)}</a>`:'']]
-          .map(([k,v])=>`<dt>${k}</dt><dd>${v||'<span class="muted">—</span>'}</dd>`).join('')}</dl></div></div>${filesPanel()}</div>
+        ${(()=>{const e=canSell();const A=(k,label,kind='text',x={})=>({t:'agencies',id:a.id,k,kind,v:a[k]??'',label,...x});
+          return rowE('Agency Name',A('name','Agency Name'),esc(a.name),e)+rowE('Agency Source',A('source','Agency Source','select',{opts:[['','—'],...[...new Set([...AGENCY_SOURCES,a.source].filter(Boolean))].map(v=>[v,v])]}),esc(a.source||''),e)
+            +rowE('Contact name',A('contact_name','Contact name'),esc(a.contact_name),e)+rowE('Phone',A('phone','Phone'),a.phone?`<span class="mono">${esc(fmtPhone(a.phone))}</span>`:'',e)+rowE('Email',A('email','Email'),esc(a.email),e)
+            +rowE('Address',A('address','Address'),esc(a.address),e)+rowE('Billing Address',A('billing_address','Billing Address'),esc(a.billing_address),e)
+            +rowE('Website',A('website','Website'),webUrl(a.website)?`<a href="${esc(webUrl(a.website))}" target="_blank" rel="noopener">${esc(a.website)}</a>`:'',e)
+            +rowE('Agency For',A('agency_for','Agency For'),esc(a.agency_for),e)
+            +`<dt>Billing Contact</dt><dd>${ctHtml(a.billing_contact)||'<span class="muted">—</span>'}</dd><dt>Content Contact</dt><dd>${ctHtml(a.content_contact)||'<span class="muted">—</span>'}</dd>`})()}</dl></div></div>${filesPanel()}</div>
     <div class="panel" id="agnotes"></div>`}
     ${finInvPanel()}
     <h2 style="font-size:16px;margin:4px 0 -4px">Clients${groups.length?' · '+groups.length:''}</h2>
@@ -3389,7 +3497,7 @@ async function openAgency(id){
   if($('#agnewdeal'))$('#agnewdeal').onclick=()=>openOppForm(null,{agency:a.name});
   box.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>openClient(b.dataset.cl));
   box.querySelectorAll('tr[data-opp]').forEach(tr=>tr.onclick=()=>openOpp(tr.dataset.opp));
-  if(!direct){loadFiles('agency',id,canSell());renderAgencyNotes();loadAgencyNotes(id)}
+  if(!direct){loadFiles('agency',id,canSell());renderAgencyNotes();loadAgencyNotes(id);wireRie(box,reopen)}
   loadFinInvPanel(box,deals);
   if(!keepN)window.scrollTo({top:0})}
 $('#newag').onclick=()=>openAgencyForm(null);
@@ -3518,7 +3626,7 @@ $('#apadd').onclick=()=>{
       <label class="f">Appointment date<input type="date" name="appt_date" value="${today}" required></label>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px;align-self:end"><input type="checkbox" name="qualified" style="width:auto"> Qualified (showed)</label>
       <label class="f wide">Notes<textarea name="notes" rows="3"></textarea></label></div>${dl('dl-rep',reps)}${dl('dl-csr',csrs)}
-      <p class="stat" style="margin:10px 0 0">This adds a row to the report only. No lead or deal is created, and it doesn’t count toward caller pay.</p>`,
+      <p class="stat" style="margin:10px 0 0">This adds a row to the report only (no lead or deal is created). If the CSR is a teammate, it counts as their booked appointment, and once it's marked Qualified they get the $${APPT_BONUS} bonus on the appointment date.</p>`,
     {submit:'Add appointment',onSubmit:async fd=>{
       const rec={company:String(fd.get('company')||'').trim(),contact:String(fd.get('contact')||'').trim(),sales_rep:String(fd.get('sales_rep')||'').trim(),
         csr:String(fd.get('csr')||'').trim(),appt_date:String(fd.get('appt_date')||'')||null,qualified:fd.get('qualified')==='on',notes:String(fd.get('notes')||'').trim(),source:'manual',added_by:me.id};
@@ -3671,6 +3779,7 @@ function renderFinDetail(){
        <td>${finPill(k,l)}</td><td class="wrap" style="white-space:pre-wrap;max-width:280px">${esc(i.notes)}</td>${acts('i',i.id,i.paid_on?'':`<button type="button" class="btn small" data-ipay="${i.id}" title="Mark this invoice paid today">Paid Today</button> `)}</tr>`}).join('')
        :`<tr><td colspan="9"><div class="empty">No invoices yet. Click Add Invoice.</div></td></tr>`}</tbody>
      ${s.inv.length?`<tfoot><tr class="total"><td><b>Total</b></td><td class="num"><b>${esc(m2(s.invoiced))}</b></td><td colspan="7" class="stat">${esc(m2(s.paid))} collected · ${esc(m2(s.outstanding))} outstanding${s.notInvoiced?' · '+esc(m2(s.notInvoiced))+' of the deal not invoiced yet':''}</td></tr></tfoot>`:''}</table></div></div>
+   ${filesPanel()}
    <div class="fincols">
      <div class="panel"><div class="panel-h"><div><h3>Commissions${s.com.length?' · '+s.com.length:''}</h3><p class="stat" style="margin:2px 0 0">Each salesperson's own rate, on the deal amount. Earned so far follows what has been collected.</p></div>
        <button type="button" class="btn small primary" id="fcomadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Commission</button></div>
@@ -3686,8 +3795,7 @@ function renderFinDetail(){
          <td class="num">${a.amount!=null?esc(m2(a.amount)):'<span class="muted">—</span>'}</td>${acts('a',a.id)}</tr>`).join('')
          :`<tr><td colspan="4"><div class="empty">No allocations yet.</div></td></tr>`}</tbody>
        ${s.alc.some(a=>a.amount!=null)?`<tfoot><tr class="total"><td colspan="2"><b>Total</b></td><td class="num"><b>${esc(m2(s.allocated))}</b></td><td class="stat">${fnum(o.amount)&&Math.abs(s.allocated-fnum(o.amount))>0.005?esc(m2(fnum(o.amount)-s.allocated))+(s.allocated<fnum(o.amount)?' left':' over'):''}</td></tr></tfoot>`:''}</table></div></div>
-   </div>
-   ${filesPanel()}`;
+   </div>`;
   $('#fback').onclick=()=>{fin.cur=null;loadFin()};
   if($('#fopen'))$('#fopen').onclick=()=>openOpp(o.id);
   $('#finvadd').onclick=()=>invoiceForm(o,null);$('#fcomadd').onclick=()=>commissionForm(o,null);$('#falcadd').onclick=()=>allocationForm(o,null);
