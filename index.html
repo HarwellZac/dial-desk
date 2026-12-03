@@ -843,6 +843,9 @@ ul.files li .danger{margin-left:auto}
           <div class="toolbar">
             <input type="search" id="fsearch" placeholder="Search deal, client, agency or invoice #">
             <select id="fowner" aria-label="Owner"></select>
+            <select id="flby" aria-label="Which date"><option value="closed">Closed Date</option><option value="due">Invoice Due Date</option><option value="paid">Paid Date</option></select>
+            <select id="flrange" aria-label="Dates"></select>
+            <input type="date" id="flfrom" aria-label="From" hidden><input type="date" id="flto" aria-label="To" hidden>
             <select id="fsort" aria-label="Sort">
               <option value="closed">Sort: Closed, Newest</option>
               <option value="due">Sort: Next Payment Due, Soonest</option>
@@ -935,7 +938,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-03-c';
+const APP_VERSION='2026-12-03-d';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -3654,7 +3657,7 @@ const COM_PRESETS=['2','3','4','7.5'];
 const FIN_STATUS={none:'Not Invoiced',open:'Awaiting Payment',partial:'Partly Paid',overdue:'Overdue',paid:'Paid In Full'};
 const FIN_ORDER=['none','open','partial','overdue','paid'];
 const fin={view:'deals',status:'',owner:'',search:'',sort:'closed',deals:[],inv:[],com:[],alc:[],cur:null,loaded:false,
-  rv:'ar',range:'this_year',from:'',to:'',rowner:'',csv:null};
+  rv:'ar',range:'this_year',from:'',to:'',rowner:'',csv:null,lrange:'all',lfrom:'',lto:'',lby:'closed'};
 const fnum=v=>+v||0;
 const fsum=(a,f)=>a.reduce((n,x)=>n+fnum(f(x)),0);
 const m2=v=>money(Math.round(fnum(v)*100)/100)||'$0';
@@ -3716,14 +3719,24 @@ async function loadFin(){
 $('#fview').querySelectorAll('button').forEach(b=>b.onclick=()=>{fin.view=b.dataset.v;loadFin()});
 
 /* ----- Closed deals list ----- */
+// The list's date filter: closed date of the deal, or a due / paid date on any of its invoices.
+const finLRange=()=>rangeOf(fin.lrange,fin.lfrom,fin.lto);
+const finInvIn=i=>{if(fin.lrange==='all'||fin.lby==='closed')return true;const [a,b]=finLRange();const d=fin.lby==='due'?i.due_date:i.paid_on;return !!d&&d>=a&&d<=b};
+function finDealIn(o){if(fin.lrange==='all')return true;const [a,b]=finLRange();
+  if(fin.lby==='closed'){const d=dayOf(o.closed_at);return !!d&&d>=a&&d<=b}
+  return fin.inv.some(i=>i.opp_id===o.id&&finInvIn(i))}
 function finListRows(){
   const q=fin.search.trim().toLowerCase();
-  return fin.deals.map(o=>({o,s:finSum(o)})).filter(({o})=>(!fin.owner||o.owner_id===fin.owner)&&
+  return fin.deals.map(o=>({o,s:finSum(o)})).filter(({o})=>(!fin.owner||o.owner_id===fin.owner)&&finDealIn(o)&&
     (!q||[o.deal_name,o.client?.name,o.agency?.name,...fin.inv.filter(i=>i.opp_id===o.id).map(i=>i.invoice_no)].join(' ').toLowerCase().includes(q)))}
 function renderFinList(){
   const owners=[...new Set(fin.deals.map(d=>d.owner_id).filter(Boolean))].sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
   $('#fowner').innerHTML=opt('','All Owners',fin.owner)+owners.map(id=>opt(id,who(id),fin.owner)).join('');
-  const base=finListRows();const T=k=>base.reduce((n,x)=>n+x.s[k],0);
+  $('#flrange').innerHTML=finDateOpts(fin.lrange);$('#flby').value=fin.lby;$('#flfrom').hidden=$('#flto').hidden=fin.lrange!=='custom';$('#flfrom').value=fin.lfrom;$('#flto').value=fin.lto;
+  const base=finListRows();const T0=k=>base.reduce((n,x)=>n+x.s[k],0);
+  // With Invoice Due Date or Paid Date picked, Invoiced and Collected count only the invoices in those dates.
+  const byInv=fin.lrange!=='all'&&fin.lby!=='closed';const invs=base.flatMap(x=>x.s.inv).filter(finInvIn);
+  const T=k=>byInv&&k==='invoiced'?fsum(invs,i=>i.amount):byInv&&k==='paid'?fsum(invs.filter(i=>i.paid_on),i=>i.amount):T0(k);
   const won=base.filter(x=>x.o.stage==='closed_won');
   $('#fkpis').innerHTML=[[m2(fsum(won,x=>x.o.amount)),`Closed Won · ${won.length} deal${won.length===1?'':'s'}`],[m2(T('invoiced')),'Invoiced'],[m2(T('paid')),'Collected'],
     [m2(T('outstanding')),'Outstanding'],[m2(T('overdueAmt')),'Overdue'],[m2(T('notInvoiced')),'Not Invoiced Yet'],[m2(T('comOwed')),'Commissions Unpaid']]
@@ -3740,11 +3753,16 @@ function renderFinList(){
       <td>${esc(fmtDate(o.closed_at))}</td><td class="num">${esc(m2(o.amount))}</td><td class="num">${esc(m2(s.invoiced))}</td><td class="num">${esc(m2(s.paid))}</td>
       <td class="num">${s.outstanding?esc(m2(s.outstanding)):'<span class="muted">$0</span>'}</td><td>${s.next?`<span class="${s.next<t?'overdue':''}">${esc(fmtDate(s.next))}</span>`:''}</td><td>${finPill(s.status)}</td></tr>`).join('')
     :`<tr><td colspan="11"><div class="empty">${fin.deals.length?'No deals match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
-  $('#ffoot').textContent=`${rows.length} deal${rows.length===1?'':'s'} · ${m2(fsum(rows,x=>x.o.amount))} closed · ${m2(fsum(rows,x=>x.s.outstanding))} outstanding`;
+  const [ra,rb]=finLRange();const rTxt=fin.lrange==='all'?'':` · ${{closed:'closed',due:'invoices due',paid:'paid'}[fin.lby]} ${fin.lrange==='custom'&&!fin.lfrom&&!fin.lto?'any time':fmtDate(ra>'0001'?ra:'')+' – '+fmtDate(rb<'9999'?rb:'')}`;
+  $('#ffoot').textContent=`${rows.length} deal${rows.length===1?'':'s'}${rTxt} · ${m2(fsum(rows,x=>x.o.amount))} closed · ${m2(fsum(rows,x=>x.s.outstanding))} outstanding`;
   $('#fbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>openFin(tr.dataset.id))}
 $('#fsearch').addEventListener('input',e=>{fin.search=e.target.value;renderFinList()});
 $('#fowner').addEventListener('input',e=>{fin.owner=e.target.value;renderFinList()});
 $('#fsort').addEventListener('input',e=>{fin.sort=e.target.value;renderFinList()});
+$('#flrange').addEventListener('input',e=>{fin.lrange=e.target.value;renderFinList()});
+$('#flby').addEventListener('input',e=>{fin.lby=e.target.value;renderFinList()});
+$('#flfrom').addEventListener('input',e=>{fin.lfrom=e.target.value;renderFinList()});
+$('#flto').addEventListener('input',e=>{fin.lto=e.target.value;renderFinList()});
 
 /* ----- One deal ----- */
 async function openFin(id){
@@ -3876,12 +3894,23 @@ function allocationForm(o,a){const s=finSum(o);
     toast(a?'Allocation saved':'Allocation added');await finReload()}})}
 
 /* ----- Reports ----- */
-function finRange(){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),q=Math.floor(m/3);const d=(Y,M,D)=>ymd(new Date(Y,M,D));
-  switch(fin.range){
+// Date choices shared by the Finances list and Finances reports: presets, every quarter and year that has deals, or picked dates.
+function rangeOf(r,from,to){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),q=Math.floor(m/3);const d=(Y,M,D)=>ymd(new Date(Y,M,D));
+  let k=/^q:(\d{4})-([1-4])$/.exec(r||'');if(k){const Y=+k[1],Q=+k[2]-1;return [d(Y,Q*3,1),d(Y,Q*3+3,0)]}
+  k=/^y:(\d{4})$/.exec(r||'');if(k)return [k[1]+'-01-01',k[1]+'-12-31'];
+  switch(r){
     case 'this_month':return [d(y,m,1),d(y,m+1,0)];case 'last_month':return [d(y,m-1,1),d(y,m,0)];
     case 'this_q':return [d(y,q*3,1),d(y,q*3+3,0)];case 'last_q':return [d(y,q*3-3,1),d(y,q*3,0)];
     case 'this_year':return [d(y,0,1),d(y,11,31)];case 'last_year':return [d(y-1,0,1),d(y-1,11,31)];
-    case 'custom':return [fin.from||'0000-01-01',fin.to||'9999-12-31'];default:return ['0000-01-01','9999-12-31']}}
+    case 'custom':return [from||'0000-01-01',to||'9999-12-31'];default:return ['0000-01-01','9999-12-31']}}
+function finRange(){return rangeOf(fin.range,fin.from,fin.to)}
+function finDateOpts(sel){
+  const yNow=new Date().getFullYear();const years=fin.deals.map(o=>+String(o.closed_at||'').slice(0,4)).filter(Boolean);
+  const y0=Math.max(2015,Math.min(yNow,...years));const ys=[];for(let y=yNow;y>=y0;y--)ys.push(y);
+  const pre=[['all','All Time'],['this_month','This Month'],['last_month','Last Month'],['this_q','This Quarter'],['last_q','Last Quarter'],['this_year','This Year'],['last_year','Last Year'],['custom','Pick Dates…']];
+  return pre.map(([v,l])=>opt(v,l,sel)).join('')
+    +`<optgroup label="Quarters">${ys.flatMap(y=>[4,3,2,1].map(q=>opt(`q:${y}-${q}`,`Q${q} ${y}`,sel))).join('')}</optgroup>`
+    +`<optgroup label="Years">${ys.map(y=>opt(`y:${y}`,String(y),sel)).join('')}</optgroup>`}
 const inRng=(day,[a,b])=>fin.range==='all'||(!!day&&day>=a&&day<=b);
 const monthLabel=k=>{const [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString([],{month:'short',year:'numeric'})};
 // cols: {h, num, v:row=>value for CSV, html:row=>cell HTML (optional)}
@@ -3897,7 +3926,7 @@ const tcol=(h,f,html)=>({h,v:f,html});
 const dcol=(h,f)=>({h,v:r=>fmtDate(f(r)),html:r=>esc(fmtDate(f(r)))});
 function renderFinReports(){
   const rng=finRange(),t=todayYmd(),rv=fin.rv,isCom=rv==='com';
-  $('#frv').value=rv;$('#frange').value=fin.range;$('#ffromf').hidden=$('#ftof').hidden=fin.range!=='custom';$('#ffrom').value=fin.from;$('#fto').value=fin.to;
+  $('#frv').value=rv;$('#frange').innerHTML=finDateOpts(fin.range);$('#frange').value=fin.range;$('#ffromf').hidden=$('#ftof').hidden=fin.range!=='custom';$('#ffrom').value=fin.from;$('#fto').value=fin.to;
   $('#frangef').hidden=rv==='ar';$('#frownerl').textContent=isCom?'Salesperson':'Deal Owner';
   const ownIds=isCom?[...new Set(fin.com.map(c=>c.person_id).filter(Boolean))]:[...new Set(fin.deals.map(d=>d.owner_id).filter(Boolean))];
   if(fin.rowner&&!ownIds.includes(fin.rowner))fin.rowner='';
