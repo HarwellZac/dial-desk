@@ -277,6 +277,23 @@ ul.tips{margin:0;padding-left:18px;display:grid;gap:5px;color:var(--muted);font-
 .tag2.reuse{background:#dcfce7;color:#15803d;border-color:#86efac}
 .kpi.reusekpi{border-color:#86efac;background:#f0fdf4}
 tr.muted-row td{color:var(--muted)}
+/* Christmas (all of December, everyone): snow, red and green touches, nothing in the way */
+body.xmas{background:linear-gradient(180deg,#f3f8ff 0,var(--bg) 420px)}
+.xmas .top{border-top:4px solid transparent;border-image:repeating-linear-gradient(90deg,#b91c1c 0 14px,#fff 14px 20px,#15803d 20px 34px,#fff 34px 40px) 1}
+.xmas .logo .mark{position:relative}
+.xmas .logo .mark::after{content:'\1F385';position:absolute;right:-9px;top:-10px;font-size:15px;line-height:1}
+.xmas .tabs button[aria-selected="true"]{background:#fef2f2;color:#b91c1c}
+.xmas .pagehead h1::after{content:' \1F384';font-size:.8em}
+.xmas #newleadbtn,.xmas #newleadpage,.xmas #newdealtop{background:linear-gradient(135deg,#dc2626,#b91c1c);border-color:#b91c1c}
+.xmas #newleadbtn:hover,.xmas #newleadpage:hover,.xmas #newdealtop:hover{background:linear-gradient(135deg,#b91c1c,#991b1b)}
+.xmas #clkbreak::before{content:'\1F36A\00a0'}
+.snow{position:fixed;top:-30px;z-index:60;pointer-events:none;color:#93c5fd;opacity:.9;animation:snowfall linear forwards;text-shadow:0 0 2px rgba(59,130,246,.3)}
+@keyframes snowfall{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(25px,55vh) rotate(180deg)}100%{transform:translate(-15px,110vh) rotate(360deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.snow{display:none}}
+.xmasbuddy .tk{filter:drop-shadow(0 4px 6px rgba(127,29,29,.25))}
+.xmasbuddy .say{background:#fef2f2;border-color:#fecaca;color:#7f1d1d}
+.xmasbuddy .say::before{border-right-color:#fecaca}
+.xmasbuddy .x{color:#b91c1c}
 /* Thanksgiving (only in November): a few warm touches, nothing in the way */
 body.thx{background:linear-gradient(180deg,#fffaf3 0,var(--bg) 420px)}
 .thx .top{border-top:3px solid transparent;border-image:linear-gradient(90deg,#9a3412,#ea580c,#f59e0b,#ca8a04,#7c2d12) 1}
@@ -938,7 +955,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-03-d';
+const APP_VERSION='2026-12-08-a';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1518,9 +1535,13 @@ async function undoLeadEdit(hid){
 
 /* ===================== Leads ===================== */
 function ownerFilter(){if(!canSell())return me.id;const o=board.owner;return o==='__me'?me.id:(o&&o!=='__none'?o:null)}
-function filtered(q,withStatus=true){const o=ownerFilter();if(o)q=q.eq('owner_id',o);else if(canSell()&&board.owner==='__none')q=q.is('owner_id',null);
-  q=board.trash?q.not('deleted_at','is',null):q.is('deleted_at',null);
+function filtered(q,withStatus=true){const o=ownerFilter();
   const sts=[...board.statuses].filter(k=>!(isCaller()&&CALLER_HIDDEN.includes(k)));
+  // v32: a caller's Appointment Set filter also shows the leads they booked (converted to a deal), even if the lead was handed on.
+  const booked=isCaller()&&!board.trash&&withStatus&&sts.includes('appointment');
+  if(booked){sts.push('converted');q=q.or(`owner_id.eq.${me.id},and(status.eq.converted,converted_by.eq.${me.id})`)}
+  else if(o)q=q.eq('owner_id',o);else if(canSell()&&board.owner==='__none')q=q.is('owner_id',null);
+  q=board.trash?q.not('deleted_at','is',null):q.is('deleted_at',null);
   if(withStatus&&sts.length)q=sts.length===1?q.eq('status',sts[0]):q.in('status',sts);
   else if(isCaller()&&!board.trash)q=q.not('status','in',`(${CALLER_HIDDEN.join(',')})`);
   const s=searchTerm(board.search);if(s)q=q.like('search_text',`%${likeEsc(s)}%`);
@@ -1560,7 +1581,8 @@ async function loadBoard(){
   const [r,c,t]=await Promise.all([
     sorted(filtered(sb.from('leads').select(cols,{count:'exact'}))).range(board.page*PAGE,board.page*PAGE+PAGE-1),
     sb.rpc('status_counts',{p_owner:ownerFilter(),p_unassigned:canSell()&&board.owner==='__none',p_search:s?likeEsc(s):'',p_trash:board.trash,...extraFilters()}),
-    isAdmin()?sb.rpc('trash_count'):Promise.resolve({data:0})]);
+    isAdmin()?sb.rpc('trash_count'):Promise.resolve({data:0}),
+    isCaller()&&!board.trash?(()=>{let b=sb.from('leads').select('id',{count:'exact',head:true}).eq('status','converted').is('deleted_at',null).or(`owner_id.eq.${me.id},converted_by.eq.${me.id}`);if(s)b=b.like('search_text',`%${likeEsc(s)}%`);return b})():Promise.resolve({count:0})]).then(x=>{board.bookedN=Number(x[3]?.count)||0;return x});
   if(seq!==boardSeq)return;
   if(r.error){$('#ltbody').innerHTML=`<tr><td colspan="10"><div class="empty">${esc(friendly(r.error))}</div></td></tr>`;return}
   if(!isSales())loadMyKpis();
@@ -1584,7 +1606,7 @@ function renderBoardControls(){
 function renderBoard(){
   const a=isAdmin(),sc2=canSell();const hid=k=>isCaller()&&CALLER_HIDDEN.includes(k);const all=Object.entries(board.counts).filter(([k])=>!hid(k)).reduce((x,[,y])=>x+y,0);
   $('#chips').innerHTML=`<button class="chip all" data-s="" aria-pressed="${!board.statuses.size&&!board.trash}"><i></i>All leads${board.trash?'':` <b>${all.toLocaleString()}</b>`}</button>`+
-    STATUS_ORDER.filter(k=>!hid(k)&&(k!=='gatekeeper'||board.counts[k]||board.statuses.has(k))).map(k=>`<button class="chip ${sc(k)}" data-s="${k}" aria-pressed="${!board.trash&&board.statuses.has(k)}"><i></i>${STATUSES[k]}${board.trash?'':` <b>${(board.counts[k]||0).toLocaleString()}</b>`}</button>`).join('')+
+    STATUS_ORDER.filter(k=>!hid(k)&&(k!=='gatekeeper'||board.counts[k]||board.statuses.has(k))).map(k=>`<button class="chip ${sc(k)}" data-s="${k}" aria-pressed="${!board.trash&&board.statuses.has(k)}" ${k==='appointment'&&isCaller()?'title="Includes the leads you booked that are now deals"':''}><i></i>${STATUSES[k]}${board.trash?'':` <b>${((board.counts[k]||0)+(k==='appointment'&&isCaller()?board.bookedN||0:0)).toLocaleString()}</b>`}</button>`).join('')+
     (a?`<button class="chip trash" data-trash="1" aria-pressed="${board.trash}"><i></i>Trash <b>${board.trashN.toLocaleString()}</b></button>`:'');
   // Tap one status to see it, tap more to combine them; "All leads" clears.
   $('#chips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const k=c.dataset.s||'';
@@ -3610,6 +3632,8 @@ async function apSave(id,patch,msg){const o=apFind(id);if(!o)return;
     Object.assign(o,patch);renderAppts();
     return toast(msg,{undo:async()=>{const {error}=await sb.from('appt_history').update(histPatch(prev)).eq('id',o.hid);if(error)throw error;Object.assign(o,prev);renderAppts();toast('Undone')}})}const prev={};Object.keys(patch).forEach(k=>prev[k]=o[k]??(k==='appt_at'||k==='owner_id'||k==='converted_by'?null:k==='appt_showed'?false:''));
   const {error}=await sb.from('opportunities').update(patch).eq('id',id);if(error){toast(friendly(error));return renderAppts()}
+  // The booking caller follows the CSR here, so they keep seeing the lead under Appointment Set.
+  if('converted_by' in patch&&o.lead_id)await sb.from('leads').update({converted_by:patch.converted_by}).eq('id',o.lead_id).eq('status','converted');
   Object.assign(o,patch);renderAppts();
   toast(msg,{undo:async()=>{const {error}=await sb.from('opportunities').update(prev).eq('id',id);if(error)throw error;Object.assign(o,prev);renderAppts();toast('Undone')}})}
 ['aprep','apcsr','apq'].forEach((id,i)=>$('#'+id).addEventListener('input',e=>{ap[['rep','csr','q'][i]]=e.target.value;renderAppts()}));
@@ -4043,13 +4067,44 @@ function thxBuddy(){if($('#thxbuddy'))return;const b=document.createElement('div
   b.querySelector('.x').onclick=()=>{try{localStorage.setItem(thxHideKey(),'1')}catch{}b.remove()};
   clearInterval(thxT);thxT=setInterval(()=>{if($('#thxbuddy'))thxSay(THX_SAY[thxI++%THX_SAY.length])},45000)}
 // Called whenever the role or the View as preview changes, and every hour (so it switches off on its own).
-function applyThx(){if(typeof THX_ON!=='function')return;const on=!!me&&isCaller()&&THX_ON();document.body.classList.toggle('thx',on);
+function applyThx(){if(typeof applyXmas==='function')applyXmas();if(typeof THX_ON!=='function')return;const on=!!me&&isCaller()&&THX_ON();document.body.classList.toggle('thx',on);
   if(!on){const b=$('#thxbuddy');if(b)b.remove();clearInterval(thxT);document.querySelectorAll('.leaf').forEach(e=>e.remove());return}
   if(!thxLeft){thxLeft=true;thxLeaves(9)}
   if(!thxHidden())thxBuddy()}
 // A shower of leaves when a caller books an appointment.
-function thxBurst(){if(!document.body.classList.contains('thx'))return;thxLeaves(24,true);thxSay('Appointment booked! Gobble gobble! \u{1F389}')}
+function thxBurst(){if(typeof xmasBurst==='function')xmasBurst();if(!document.body.classList.contains('thx'))return;thxLeaves(24,true);thxSay('Appointment booked! Gobble gobble! \u{1F389}')}
 setInterval(applyThx,3600000);
+/* ===================== Christmas (everyone, Dec 1–31) ===================== */
+// Every role, all of December. From Jan 1 nothing here runs, so the site looks exactly as it did before.
+var XMAS_ON=()=>new Date().getMonth()===11;
+var XMAS_CALL=['Ho ho ho! Let’s fill Santa’s calendar! \u{1F4C5}','Every dial is a little gift. \u{1F381} Keep going!','Hot cocoa in hand? Time to make some calls! ☕',
+  'Book one before lunch and I’ll share my cookies! \u{1F36A}','Making a list, calling it twice! \u{1F4DE}','Jingle all the way to a booked appointment! \u{1F514}',
+  'The best present? A full calendar. \u{1F384}','Callbacks first, candy canes after! \u{1F36C}','You’re on the nice list. Keep dialing! ⭐'];
+var XMAS_SELL=['Ho ho ho! Let’s close some deals before the year ends! \u{1F381}','Wrap up those proposals like presents. \u{1F380}','Making a list, following up twice! \u{1F4CB}',
+  'Jingle all the way to Closed Won! \u{1F514}','Hot cocoa and a signed agreement: perfect pair. ☕','The best gift is a happy client. \u{1F384}',
+  'Finish the year strong. You’re on the nice list! ⭐','Check those follow-up dates before the holidays! \u{1F4C5}'];
+var xmasSnowed=false,xmasI=0,xmasT=null;
+var xmasHideKey=()=>'ark_xmas_hide_'+ymd(new Date());
+function xmasHidden(){try{return localStorage.getItem(xmasHideKey())==='1'}catch{return false}}
+var xmasSay=()=>isCaller()?XMAS_CALL:XMAS_SELL;
+function xmasSnow(n,burst){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const L=burst?['❄','\u{1F381}','⭐','\u{1F384}','❄','\u{1F36C}']:['❄','❅','❆'];
+  for(let i=0;i<n;i++){const e=document.createElement('span');e.className='snow';e.textContent=L[i%L.length];e.setAttribute('aria-hidden','true');
+    e.style.left=(burst?30+Math.random()*40:2+Math.random()*96)+'vw';e.style.animationDuration=(burst?3+Math.random()*2:7+Math.random()*5)+'s';
+    e.style.animationDelay=(Math.random()*(burst?.6:4))+'s';e.style.fontSize=(burst?18+Math.random()*12:10+Math.random()*12)+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),17000)}}
+function xmasTalk(t){const b=$('#xmasbuddy');if(!b)return;b.querySelector('.msg').textContent=t;const tk=b.querySelector('.tk');tk.classList.remove('wob');void tk.offsetWidth;tk.classList.add('wob')}
+function xmasBuddy(){if($('#xmasbuddy'))return;const b=document.createElement('div');b.id='xmasbuddy';b.className='thxbuddy xmasbuddy';
+  const first=(me?.full_name||'').trim().split(/\s+/)[0];
+  b.innerHTML=`<button type="button" class="tk" title="Ho ho ho!" aria-label="Snowman buddy: click for a new message">⛄</button><span class="cup" aria-hidden="true">\u{1F381}</span><div class="say" role="status"><span class="msg"></span><button type="button" class="x" title="Hide the snowman for today" aria-label="Hide the snowman for today">×</button></div>`;
+  document.body.appendChild(b);b.querySelector('.msg').textContent=`Merry Christmas${first?', '+first:''}! \u{1F384} ${isCaller()?'Let’s make some calls.':'Let’s finish the year strong.'}`;
+  b.querySelector('.tk').onclick=()=>{const L=xmasSay();xmasTalk(L[xmasI++%L.length])};
+  b.querySelector('.x').onclick=()=>{try{localStorage.setItem(xmasHideKey(),'1')}catch{}b.remove()};
+  clearInterval(xmasT);xmasT=setInterval(()=>{if($('#xmasbuddy')){const L=xmasSay();xmasTalk(L[xmasI++%L.length])}},45000)}
+function applyXmas(){const on=!!me&&XMAS_ON();document.body.classList.toggle('xmas',on);
+  if(!on){const b=$('#xmasbuddy');if(b)b.remove();clearInterval(xmasT);document.querySelectorAll('.snow').forEach(e=>e.remove());return}
+  if(!xmasSnowed){xmasSnowed=true;xmasSnow(18)}
+  if(!xmasHidden())xmasBuddy()}
+// Presents and snow when an appointment is booked.
+function xmasBurst(){if(!document.body.classList.contains('xmas'))return;xmasSnow(26,true);xmasTalk('Appointment booked! Ho ho ho! \u{1F389}')}
 </script>
 </body>
 </html>
