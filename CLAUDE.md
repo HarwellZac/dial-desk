@@ -31,7 +31,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 
 ## Database
 - `supabase-setup.sql` is the full schema: every table, RLS policy, trigger and function. It must stay safe to re-run (`if not exists`, `create or replace`, `drop policy if exists`).
-- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v31). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
+- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v32). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
 - To change the database:
   1. Write a new `supabase-vNN-<topic>.sql` with just the change (also re-runnable).
   2. Fold the same change into `supabase-setup.sql`.
@@ -115,6 +115,10 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 - Deal page: Products checkboxes under the appointment box (`productsBox`, `saveProducts`), "Converted from a lead" box at the bottom, Deliverable Whiteboard under Files (`renderDeliverables`; `opp_notes.kind = 'deliverable'`, same delete/edit rules as notes). Finances deal page: Files panel right under Invoices.
 - CSR credit: Appointment Set!/Convert and New Deal have "Booked by (CSR)" for admins (sets `converted_by`). `call_report` counts booked appointments by the deal's CSR (`converted_by`) and hand-added Appointments sheet rows (`appt_history.source='manual'`, CSR matched by full name via `sheet_csr()`); `appt_pay_report` pays those rows when Qualified (skipped if a showed deal for the same company and day already counts).
 - v31 (one-off, 2026-12-03): unpaid invoices due before 2026-07-01 marked paid; Closed Won deals without invoices got one full-amount invoice due on the close date (paid if before July 1, unpaid after). Notes say "Added automatically" / "Marked paid in full".
+
+## Version 32 (callers keep their booked leads) and Christmas
+- `sees_lead(lead)`: a caller can read (not edit) a converted lead they booked (`leads.converted_by` = them) even after it is assigned elsewhere, plus its calls, notes and history (RLS `read leads/calls/notes/history`). On Leads, a caller's Appointment Set chip also lists those converted leads (`filtered()` adds `converted` with an `or` on owner/converted_by) and its count adds `board.bookedN`. Converted stays out of "All leads". Changing the CSR on Reports > Appointments (`apSave`) also updates the lead's `converted_by`.
+- Christmas: everyone (all roles), all of December (`XMAS_ON()`); from Jan 1 none of it runs. `applyXmas()` (called from `applyThx()`) toggles `body.xmas`: red/white/green stripe, Santa on the logo, tree after page titles, red New Lead/New Deal/active tab, cookie on Start break, snow once, and a snowman buddy bottom-left (messages for callers or for salespeople/admins; × hides it for the day, `localStorage` `ark_xmas_hide_<date>`). `xmasBurst()` (from `thxBurst()`) showers snow and presents on a booking.
 
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.
