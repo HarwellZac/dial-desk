@@ -964,7 +964,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-08-b';
+const APP_VERSION='2026-12-08-c';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1627,7 +1627,7 @@ function renderBoard(){
   const parts=[...board.statuses].map(k=>STATUSES[k]);
   $('#lfsum').innerHTML=!board.trash&&(parts.length>1||fx||board.sort2)?`<span>Showing ${esc(parts.length?parts.join(' + '):'all statuses')}${fx?` · ${fx} more filter${fx>1?'s':''}`:''}${board.sort2?` · then sorted by ${esc(SORT_LABEL[board.sort2])}`:''}</span><button class="lnk" id="lfclear">Clear all</button>`:'';
   if($('#lfclear'))$('#lfclear').onclick=clearFilters;
-  $('#lthead').innerHTML=`<tr>${a?`<th><span class="selhead"><input type="checkbox" id="selpage" aria-label="Select this page" title="Select every lead on this page">${selPickHtml('selpick',board.rows.length)}</span></th>`:''}<th>Company</th><th>Contact</th><th>Phone</th><th>Status</th>${sc2?'<th>Caller</th>':''}${board.trash?'<th>Moved to Trash</th>':'<th>Last contact</th><th>Next step</th>'}<th>Latest note</th></tr>`;
+  $('#lthead').innerHTML=`<tr>${a?`<th><span class="selhead"><input type="checkbox" id="selpage" aria-label="Select this page" title="Select every lead on this page">${selPickHtml('selpick',board.rows.length,board.trash?board.rows.length:board.total,'leads')}</span></th>`:''}<th>Company</th><th>Contact</th><th>Phone</th><th>Status</th>${sc2?'<th>Caller</th>':''}${board.trash?'<th>Moved to Trash</th>':'<th>Last contact</th><th>Next step</th>'}<th>Latest note</th></tr>`;
   const cols=(a?1:0)+(sc2?1:0)+(board.trash?6:7);
   const grouping=!board.trash&&['recent','oldest','status'].includes(board.sort);let lastG=null;const gCount={};
   const gOf=l=>board.sort==='status'?STATUSES[l.status]:dayGroup(l.last_call_at);
@@ -1649,12 +1649,13 @@ function renderBoard(){
   $('#ltbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.matches('input'))return;openLead(tr.dataset.id)});
   $('#ltbody').querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{board.all=false;c.checked?board.sel.add(c.dataset.sel):board.sel.delete(c.dataset.sel);renderBulk();renderChecks()});
   const sp=$('#selpage');if(sp)sp.onchange=e=>{board.all=false;board.rows.forEach(l=>e.target.checked?board.sel.add(l.id):board.sel.delete(l.id));renderBoard()};
-  wireSelPick($('#selpick'),n=>{board.all=false;board.sel.clear();board.rows.slice(0,n).forEach(l=>board.sel.add(l.id));renderBoard()});
+  wireSelPick($('#selpick'),n=>{board.sel.clear();board.all=n===Infinity&&!board.trash&&board.total>board.rows.length;board.rows.slice(0,n).forEach(l=>board.sel.add(l.id));renderBoard()});
   renderChecks();renderBulk();
 }
 // The little ▾ beside a select-all box: pick the first 10 / 25 / 50 / 100 rows shown, or none.
-function selPickHtml(id,max){const ns=[10,25,50,100].filter(n=>n<max);
-  return `<select class="selpick" id="${id}" aria-label="Select a number of rows" title="Select the first 10, 25, 50 or 100"><option value="">▾</option>${ns.map(n=>`<option value="${n}">First ${n}</option>`).join('')}<option value="all">All ${max} shown</option><option value="0">None</option></select>`}
+// max = rows on screen; total = every matching row (Leads can select all of them, across pages).
+function selPickHtml(id,max,total=max,noun='shown'){const ns=[10,25,50,100].filter(n=>n<=max&&n<total);
+  return `<select class="selpick" id="${id}" aria-label="Select a number of rows" title="Select 10, 25, 50, 100 or all"><option value="">▾</option>${ns.map(n=>`<option value="${n}">${n} ${noun==='shown'?'':noun}</option>`).join('')}<option value="all">All ${total.toLocaleString()} ${noun}</option><option value="0">None</option></select>`}
 function wireSelPick(el,fn){if(!el)return;el.onclick=e=>e.stopPropagation();el.onchange=()=>{const v=el.value;el.value='';if(v==='')return;fn(v==='all'?Infinity:Number(v))}}
 function renderChecks(){const sp=$('#selpage');if(sp)sp.checked=board.rows.length>0&&(board.all||board.rows.every(l=>board.sel.has(l.id)))}
 function clearSel(){board.sel.clear();board.all=false}
