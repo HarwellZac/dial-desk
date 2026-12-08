@@ -225,6 +225,9 @@ dl.kv .sep{grid-column:1/-1;border-top:1px dashed var(--line);margin:3px 0}
 .toolbar select,.bulk select{width:auto}
 .bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--accent-soft);border-bottom:1px solid var(--line)}
 .bulk > span{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.selhead{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.selpick{width:20px;padding:0;border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;-webkit-appearance:none;appearance:none;text-align:center}
+.selpick:hover,.selpick:focus{color:var(--accent);background:var(--accent-soft);border-radius:4px}
 .bulk .lnk{border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;padding:2px 4px}
 .tablebox{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
@@ -712,8 +715,14 @@ ul.files li .danger{margin-left:auto}
               <option value="deal">Sort: Deal name A–Z</option>
             </select>
           </div>
+          <div class="bulk" id="obulk" hidden>
+            <b id="oselcount"></b>
+            <select id="obstage" aria-label="Set stage"></select><button class="btn small" id="obstagebtn">Set stage</button>
+            <select id="obowner" aria-label="Set deal owner"></select><button class="btn small" id="obownerbtn">Set owner</button>
+            <button class="lnk" id="obclear">Clear selection</button>
+          </div>
           <div class="tablebox"><table>
-            <thead><tr><th>Deal Name</th><th>Client Name</th><th>Agency</th><th>Stage</th><th class="num">Amount</th><th class="num">Prob.</th><th>Follow Up</th><th>Owner</th><th>Deal Type</th><th>Last edited</th></tr></thead>
+            <thead id="othead"><tr><th>Deal Name</th><th>Client Name</th><th>Agency</th><th>Stage</th><th class="num">Amount</th><th class="num">Prob.</th><th>Follow Up</th><th>Owner</th><th>Deal Type</th><th>Last edited</th></tr></thead>
             <tbody id="obody"></tbody>
           </table></div>
           <div class="boardfoot"><span class="stat" id="ofoot"></span></div>
@@ -955,7 +964,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-08-a';
+const APP_VERSION='2026-12-08-b';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1618,7 +1627,7 @@ function renderBoard(){
   const parts=[...board.statuses].map(k=>STATUSES[k]);
   $('#lfsum').innerHTML=!board.trash&&(parts.length>1||fx||board.sort2)?`<span>Showing ${esc(parts.length?parts.join(' + '):'all statuses')}${fx?` · ${fx} more filter${fx>1?'s':''}`:''}${board.sort2?` · then sorted by ${esc(SORT_LABEL[board.sort2])}`:''}</span><button class="lnk" id="lfclear">Clear all</button>`:'';
   if($('#lfclear'))$('#lfclear').onclick=clearFilters;
-  $('#lthead').innerHTML=`<tr>${a?'<th><input type="checkbox" id="selpage" aria-label="Select this page"></th>':''}<th>Company</th><th>Contact</th><th>Phone</th><th>Status</th>${sc2?'<th>Caller</th>':''}${board.trash?'<th>Moved to Trash</th>':'<th>Last contact</th><th>Next step</th>'}<th>Latest note</th></tr>`;
+  $('#lthead').innerHTML=`<tr>${a?`<th><span class="selhead"><input type="checkbox" id="selpage" aria-label="Select this page" title="Select every lead on this page">${selPickHtml('selpick',board.rows.length)}</span></th>`:''}<th>Company</th><th>Contact</th><th>Phone</th><th>Status</th>${sc2?'<th>Caller</th>':''}${board.trash?'<th>Moved to Trash</th>':'<th>Last contact</th><th>Next step</th>'}<th>Latest note</th></tr>`;
   const cols=(a?1:0)+(sc2?1:0)+(board.trash?6:7);
   const grouping=!board.trash&&['recent','oldest','status'].includes(board.sort);let lastG=null;const gCount={};
   const gOf=l=>board.sort==='status'?STATUSES[l.status]:dayGroup(l.last_call_at);
@@ -1640,8 +1649,13 @@ function renderBoard(){
   $('#ltbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.matches('input'))return;openLead(tr.dataset.id)});
   $('#ltbody').querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{board.all=false;c.checked?board.sel.add(c.dataset.sel):board.sel.delete(c.dataset.sel);renderBulk();renderChecks()});
   const sp=$('#selpage');if(sp)sp.onchange=e=>{board.all=false;board.rows.forEach(l=>e.target.checked?board.sel.add(l.id):board.sel.delete(l.id));renderBoard()};
+  wireSelPick($('#selpick'),n=>{board.all=false;board.sel.clear();board.rows.slice(0,n).forEach(l=>board.sel.add(l.id));renderBoard()});
   renderChecks();renderBulk();
 }
+// The little ▾ beside a select-all box: pick the first 10 / 25 / 50 / 100 rows shown, or none.
+function selPickHtml(id,max){const ns=[10,25,50,100].filter(n=>n<max);
+  return `<select class="selpick" id="${id}" aria-label="Select a number of rows" title="Select the first 10, 25, 50 or 100"><option value="">▾</option>${ns.map(n=>`<option value="${n}">First ${n}</option>`).join('')}<option value="all">All ${max} shown</option><option value="0">None</option></select>`}
+function wireSelPick(el,fn){if(!el)return;el.onclick=e=>e.stopPropagation();el.onchange=()=>{const v=el.value;el.value='';if(v==='')return;fn(v==='all'?Infinity:Number(v))}}
 function renderChecks(){const sp=$('#selpage');if(sp)sp.checked=board.rows.length>0&&(board.all||board.rows.every(l=>board.sel.has(l.id)))}
 function clearSel(){board.sel.clear();board.all=false}
 const selCount=()=>board.all?board.total:board.sel.size;
@@ -2288,7 +2302,7 @@ async function reloadLead(id){if(tab==='lead')await selectLead(id)}
 
 /* ===================== Opportunities ===================== */
 let oppRows=null;
-const opp={stage:'',owner:'',type:'',search:'',sort:'follow',cur:null};
+const opp={stage:'',owner:'',type:'',search:'',sort:'follow',cur:null,sel:new Set()};
 async function loadOppRows(force){
   if(oppRows&&!force)return oppRows;
   oppRows=await pageAll(()=>sb.from('opportunities').select('*, client:clients(id,name), agency:agencies(id,name)').is('deleted_at',null).order('id'));
@@ -2311,13 +2325,39 @@ function renderOpps(){
   $('#ochips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{opp.stage=c.dataset.s;renderOpps()});
   const by={follow:(a,b)=>(a.follow_up_date||'9999').localeCompare(b.follow_up_date||'9999'),amount:(a,b)=>(+b.amount||0)-(+a.amount||0),updated:(a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''),created:(a,b)=>b.created_at.localeCompare(a.created_at),deal:(a,b)=>a.deal_name.localeCompare(b.deal_name)};
   const rows=oppFiltered().sort(by[opp.sort]||by.follow);
-  $('#obody').innerHTML=rows.length?rows.map(o=>`<tr class="click lead-row g-${o.stage}" data-id="${o.id}"><td class="wrap"><span class="co">${esc(o.deal_name)}</span></td><td class="wrap">${esc(o.client?.name||'')}</td><td class="wrap">${o.agency?esc(o.agency.name):'<span class="muted">Direct</span>'}</td>
+  // Owners/admins tick deals to change their stage or owner together.
+  const bk=isAdmin();opp.shown=rows;
+  const vis=new Set(rows.map(o=>o.id));[...opp.sel].forEach(id=>{if(!vis.has(id))opp.sel.delete(id)});
+  $('#othead').innerHTML=`<tr>${bk?`<th><span class="selhead"><input type="checkbox" id="oselall" aria-label="Select every deal shown" title="Select every deal shown">${selPickHtml('oselpick',rows.length)}</span></th>`:''}<th>Deal Name</th><th>Client Name</th><th>Agency</th><th>Stage</th><th class="num">Amount</th><th class="num">Prob.</th><th>Follow Up</th><th>Owner</th><th>Deal Type</th><th>Last edited</th></tr>`;
+  $('#obody').innerHTML=rows.length?rows.map(o=>`<tr class="click lead-row g-${o.stage}" data-id="${o.id}">${bk?`<td><input type="checkbox" data-osel="${o.id}" ${opp.sel.has(o.id)?'checked':''} aria-label="Select deal"></td>`:''}<td class="wrap"><span class="co">${esc(o.deal_name)}</span></td><td class="wrap">${esc(o.client?.name||'')}</td><td class="wrap">${o.agency?esc(o.agency.name):'<span class="muted">Direct</span>'}</td>
       <td>${stagePill(o.stage)}</td><td class="num">${esc(money(o.amount))}</td><td class="num">${o.probability}%</td><td>${followCell(o)}</td><td>${o.owner_id?personCell(o.owner_id):''}</td>
       <td><span class="tag2">${esc(TYPES[o.type]||'')}</span></td><td class="stat">${esc(fmtWhen(o.updated_at))}${o.updated_by?'<div class="sub">'+esc(nameOf(o.updated_by))+'</div>':''}</td></tr>`).join('')
-    :`<tr><td colspan="10"><div class="empty">${(oppRows||[]).length?'No deals match these filters.':'No deals yet. Convert a lead, or click New deal.'}</div></td></tr>`;
+    :`<tr><td colspan="${bk?11:10}"><div class="empty">${(oppRows||[]).length?'No deals match these filters.':'No deals yet. Convert a lead, or click New deal.'}</div></td></tr>`;
   const amt=rows.reduce((n,o)=>n+(+o.amount||0),0);$('#ofoot').textContent=`${rows.length} deal${rows.length===1?'':'s'} · ${money(amt)||'$0'} total`;
-  $('#obody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>openOpp(tr.dataset.id));
+  $('#obody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=e=>{if(e.target.matches('input'))return;openOpp(tr.dataset.id)});
+  $('#obody').querySelectorAll('[data-osel]').forEach(c=>c.onchange=()=>{c.checked?opp.sel.add(c.dataset.osel):opp.sel.delete(c.dataset.osel);renderOBulk()});
+  const oa=$('#oselall');if(oa)oa.onchange=()=>{rows.forEach(o=>oa.checked?opp.sel.add(o.id):opp.sel.delete(o.id));renderOpps()};
+  wireSelPick($('#oselpick'),n=>{opp.sel.clear();rows.slice(0,n).forEach(o=>opp.sel.add(o.id));renderOpps()});
+  renderOBulk();
 }
+function renderOBulk(){const n=opp.sel.size,rows=opp.shown||[];$('#obulk').hidden=!n||!isAdmin();
+  $('#oselcount').textContent=`${n} deal${n===1?'':'s'} selected`;
+  const oa=$('#oselall');if(oa)oa.checked=rows.length>0&&rows.every(o=>opp.sel.has(o.id));
+  if(!$('#obstage').options.length)$('#obstage').innerHTML=opt('','Choose a stage…','')+STAGE_ORDER.map(k=>opt(k,STAGES[k],'')).join('');
+  const ob=$('#obowner'),keep=ob.value;ob.innerHTML=opt('','Choose an owner…','')+sellers().map(p=>opt(p.id,who(p.id),keep)).join('')}
+// Change many deals at once; Undo puts each deal back the way it was.
+async function bulkOpps(patchOf,label){
+  const ids=[...opp.sel];if(!ids.length)return;const byId=new Map((oppRows||[]).map(o=>[o.id,o]));
+  const prev=ids.map(id=>{const o=byId.get(id)||{};return {id,stage:o.stage,probability:o.probability,owner_id:o.owner_id,appt_showed:o.appt_showed}});
+  const patch=patchOf();let done=0;
+  for(const part of chunk(ids,100)){const {error}=await sb.from('opportunities').update(patch).in('id',part);if(error){toast(friendly(error));break}done+=part.length}
+  if(done){const keys=Object.keys(patch).concat('stage' in patch?['appt_showed']:[]);
+    toast(`${done} deal${done===1?'':'s'} ${label}`,{undo:async()=>{for(const p of prev.slice(0,done)){const back={};keys.forEach(k=>back[k]=p[k]);const {error}=await sb.from('opportunities').update(back).eq('id',p.id);if(error)throw error}
+      oppRows=null;await loadOppRows(true);renderOpps();toast('Undone')}})}
+  opp.sel.clear();oppRows=null;await loadOppRows(true);renderOpps()}
+$('#obstagebtn').onclick=()=>{const k=$('#obstage').value;if(!k)return toast('Choose a stage first.');bulkOpps(()=>({stage:k,probability:STAGE_PROB[k]}),`moved to ${STAGES[k]}`)};
+$('#obownerbtn').onclick=()=>{const w=$('#obowner').value;if(!w)return toast('Choose an owner first.');bulkOpps(()=>({owner_id:w}),`now owned by ${who(w)}`)};
+$('#obclear').onclick=()=>{opp.sel.clear();renderOpps()};
 $('#osearch').addEventListener('input',e=>{opp.search=e.target.value;renderOpps()});
 $('#oowner').addEventListener('input',e=>{opp.owner=e.target.value;renderOpps()});
 $('#otype').addEventListener('input',e=>{opp.type=e.target.value;renderOpps()});
