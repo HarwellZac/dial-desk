@@ -884,7 +884,7 @@ ul.files li .danger{margin-left:auto}
             </select>
           </div>
           <div class="tablebox"><table>
-            <thead><tr><th>Deal Name</th><th>Client</th><th>Agency</th><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Paid Date</th><th>Due Date</th><th>Status</th><th>Owner</th></tr></thead>
+            <thead><tr><th>Deal Name</th><th>Client</th><th>Agency</th><th>Invoiced Date</th><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Paid Date</th><th>Due Date</th><th>Status</th><th>Owner</th></tr></thead>
             <tbody id="fbody"></tbody>
           </table></div>
           <div class="boardfoot"><span class="stat" id="ffoot"></span></div>
@@ -3792,7 +3792,7 @@ async function loadFin(){
   syncFinSeg();$('#fin-detail').hidden=true;$('#fin-list').hidden=fin.view!=='deals';$('#fin-reports').hidden=fin.view!=='reports';
   $('#fsub').textContent=fin.view==='reports'?'Financial reports: receivables, collections, commissions and allocations. Export any of them to CSV.':'Invoices, payments, commissions and allocations for every Closed Won deal. Click a deal to work on it.';
   try{await loadFinData()}catch(e){const m=esc(finErr(e));
-    $('#fkpis').innerHTML='';$('#fchips').innerHTML='';$('#fbody').innerHTML=`<tr><td colspan="10"><div class="empty">${m}</div></td></tr>`;
+    $('#fkpis').innerHTML='';$('#fchips').innerHTML='';$('#fbody').innerHTML=`<tr><td colspan="11"><div class="empty">${m}</div></td></tr>`;
     $('#frkpis').innerHTML='';$('#frtab1').innerHTML=`<tbody><tr><td><div class="empty">${m}</div></td></tr></tbody>`;$('#frtab2').innerHTML='';return}
   if(fin.view==='reports')renderFinReports();else renderFinList()}
 $('#fview').querySelectorAll('button').forEach(b=>b.onclick=()=>{fin.view=b.dataset.v;loadFin()});
@@ -3812,7 +3812,7 @@ function finListRows(){
   fin.deals.forEach(o=>{if(fin.owner&&o.owner_id!==fin.owner||!finDealIn(o))return;
     const inv=fin.inv.filter(i=>i.opp_id===o.id),shown=inv.filter(finInvIn);
     (inv.length?shown:[null]).forEach(i=>{const has=hasInvNo(i),amount=has?fnum(i.amount):0;
-      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,collected:has?invPaid(i):0,paid:i?.paid_on||'',due:i?.due_date||'',k:invKey(i)};
+      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,collected:has?invPaid(i):0,paid:i?.paid_on||'',sent:i?.sent_on||'',due:i?.due_date||'',k:invKey(i)};
       if(!q||[o.deal_name,o.client?.name,o.agency?.name,r.no].join(' ').toLowerCase().includes(q))out.push(r)})});
   return out}
 // Sort keeps each deal's invoices in due-date order (sort is stable).
@@ -3842,24 +3842,24 @@ function renderFinList(){
   const dash='<span class="muted">—</span>',ed=k=>`data-ed="${k}" title="Click to edit"`;
   $('#fbody').innerHTML=rows.length?rows.map((r,n)=>{const o=r.o;return `<tr class="click" data-id="${o.id}" data-r="${n}"><td class="wrap"><span class="co">${esc(o.deal_name)}</span>${o.stage!=='closed_won'?`<div class="sub">${esc(STAGES[o.stage]||o.stage)} now</div>`:''}</td>
       <td class="wrap">${esc(o.client?.name||'')}</td><td class="wrap">${o.agency?esc(o.agency.name):'<span class="muted">Direct</span>'}</td>
-      <td ${ed('no')}>${r.no?`<b>${esc(r.no)}</b>`:dash}</td><td class="num" ${ed('amount')}>${r.amount?esc(m2(r.amount)):'<span class="muted">$0</span>'}</td><td class="num" ${ed('collected')}>${r.collected?esc(m2(r.collected)):'<span class="muted">$0</span>'}</td>
+      <td ${ed('sent')}>${r.sent?esc(fmtDate(r.sent)):dash}</td><td ${ed('no')}>${r.no?`<b>${esc(r.no)}</b>`:dash}</td><td class="num" ${ed('amount')}>${r.amount?esc(m2(r.amount)):'<span class="muted">$0</span>'}</td><td class="num" ${ed('collected')}>${r.collected?esc(m2(r.collected)):'<span class="muted">$0</span>'}</td>
       <td ${ed('paid')}>${r.paid?esc(fmtDate(r.paid)):dash}</td><td ${ed('due')}>${r.due?`<span class="${r.k==='overdue'?'overdue':''}">${esc(fmtDate(r.due))}</span>`:dash}</td>
       <td>${finPill(INV_PILL[r.k],INV_STATUS[r.k])}</td><td>${o.owner_id?personCell(o.owner_id):''}</td></tr>`}).join('')
-    :`<tr><td colspan="10"><div class="empty">${fin.deals.length?'No invoices match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
+    :`<tr><td colspan="11"><div class="empty">${fin.deals.length?'No invoices match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
   const [ra,rb]=finLRange();const rTxt=fin.lrange==='all'?'':` · ${{closed:'closed',due:'invoices due',paid:'paid'}[fin.lby]} ${fin.lrange==='custom'&&!fin.lfrom&&!fin.lto?'any time':fmtDate(ra>'0001'?ra:'')+' – '+fmtDate(rb<'9999'?rb:'')}`;
   const need=rows.filter(r=>r.k==='needs').length;
   $('#ffoot').textContent=`${rows.length} row${rows.length===1?'':'s'}${rTxt} · ${m2(fsum(rows,r=>r.amount))} invoiced · ${m2(fsum(rows,r=>r.collected))} collected`+(need?` · ${need} need${need===1?'s':''} invoicing`:'');
   $('#fbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>openFin(tr.dataset.id));
   $('#fbody').querySelectorAll('td[data-ed]').forEach(td=>td.onclick=e=>{e.stopPropagation();finEditCell(td)})}
-// Click-to-edit on the Closed Deals list: Invoice #, Amount, Collected, Paid Date, Due Date.
+// Click-to-edit on the Closed Deals list: Invoiced Date (= Sent To Client), Invoice #, Amount, Collected, Paid Date, Due Date.
 // Enter or clicking away saves, Esc cancels. On a deal with no invoices, the first thing typed adds an invoice.
-const FIN_EDIT={no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date'};
+const FIN_EDIT={sent:'sent_on',no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date'};
 function finEditCell(td){
   if(td.querySelector('input'))return;
   const r=fin.rowsShown?.[+td.closest('tr').dataset.r];if(!r)return;const k=td.dataset.ed,i=r.i;
   const cur=k==='collected'?(i&&invPaid(i)?invPaid(i):''):(i?.[FIN_EDIT[k]]??'');
-  const date=k==='paid'||k==='due';
-  td.innerHTML=`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${esc({no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date'}[k])}">`;
+  const date=k==='paid'||k==='due'||k==='sent';
+  td.innerHTML=`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${esc({sent:'Invoiced Date',no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date'}[k])}">`;
   const inp=td.querySelector('input');inp.onclick=e=>e.stopPropagation();inp.focus();if(!date)inp.select();
   let done=false;const finish=save=>{if(done)return;done=true;if(save)finSaveCell(r,k,inp.value);else renderFinList()};
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
@@ -3868,6 +3868,7 @@ async function finSaveCell(r,k,raw){
   const i=r.i;raw=String(raw??'').trim();const patch={};
   if(k==='no')patch.invoice_no=raw;
   else if(k==='due')patch.due_date=raw||null;
+  else if(k==='sent')patch.sent_on=raw||null;
   else if(k==='paid'){patch.paid_on=raw||null;if(!raw&&i?.collected!=null)patch.collected=null} // no paid date = nothing collected
   else{const v=parseAmount(raw);if(v===undefined){toast('Type an amount, like 2500 or 2,500.00');return renderFinList()}
     if(k==='amount')patch.amount=v;
@@ -4024,14 +4025,20 @@ function allocationForm(o,a){const s=finSum(o);
   openModal(a?'Edit Allocation':'Add Allocation',`<p class="stat" style="margin:0 0 10px">${esc(o.deal_name)} · deal amount ${esc(m2(o.amount))}${s.allocated?` · ${esc(m2(s.allocated))} allocated so far`:''}</p><div class="fgrid">
     <label class="f">Allocation <span class="req">*</span><select name="allocation" required>${opt('','Choose One',a?.allocation||'')}${al.map(x=>opt(x,x,a?.allocation||'')).join('')}</select></label>
     <label class="f">Secondary Allocation <span class="req">*</span><select name="secondary" required>${se.map(x=>opt(x,x,a?.secondary||'None')).join('')}</select></label>
-    <label class="f">Amount (Optional)<input type="text" name="amount" inputmode="decimal" value="${a?.amount!=null?esc(String(a.amount)):''}" placeholder="e.g. 10000"></label><span></span>
+    <label class="f">Amount (Optional)<input type="text" name="amount" inputmode="decimal" value="${a?.amount!=null?esc(String(a.amount)):''}" placeholder="e.g. 10000"></label>
+    <label class="f" style="flex-direction:row;align-items:center;gap:8px;align-self:end"><input type="checkbox" name="whole" style="width:auto" ${a&&a.amount!=null&&fnum(o.amount)>0&&Math.abs(fnum(a.amount)-fnum(o.amount))<0.005?'checked':''}> Whole Amount (${esc(m2(o.amount))})</label>
     <label class="f wide">Notes<textarea name="notes" rows="2">${esc(a?.notes||'')}</textarea></label></div>`,
   {submit:a?'Save Allocation':'Add Allocation',onSubmit:async fd=>{
-    const amount=parseAmount(fd.get('amount'));if(amount===undefined){toast('Type the amount as a number, or leave it blank');return false}
+    // Whole Amount = the deal amount as it is now (a later change to the deal amount doesn't follow).
+    const whole=!!fd.get('whole');if(whole&&!(fnum(o.amount)>0)){toast('This deal has no amount yet, so Whole Amount can’t be used');return false}
+    const amount=whole?Math.round(fnum(o.amount)*100)/100:parseAmount(fd.get('amount'));if(amount===undefined){toast('Type the amount as a number, or leave it blank');return false}
     const row={allocation:fval(fd,'allocation'),secondary:fval(fd,'secondary')||'None',amount,notes:fval(fd,'notes')};
     const {error}=a?await sb.from('deal_allocations').update(row).eq('id',a.id):await sb.from('deal_allocations').insert({...row,opp_id:o.id});
     if(error){toast(finErr(error));return false}
-    toast(a?'Allocation saved':'Allocation added');await finReload()}})}
+    toast(a?'Allocation saved':'Allocation added');await finReload()}});
+  // Ticking Whole Amount fills in the deal amount and locks the Amount box; unticking unlocks it.
+  const f=$('#mform'),amt=f.querySelector('[name=amount]'),wh=f.querySelector('[name=whole]');
+  const sync=()=>{amt.disabled=wh.checked;if(wh.checked)amt.value=String(Math.round(fnum(o.amount)*100)/100)};wh.onchange=sync;sync()}
 
 /* ----- Reports ----- */
 // Date choices shared by the Finances list and Finances reports: presets, every quarter and year that has deals, or picked dates.
@@ -4156,8 +4163,8 @@ $('#fexport').onclick=()=>{
     return download(c.name,[c.cols.map(x=>csvCell(x.h)).join(','),...c.rows.map(r=>c.cols.map(x=>csvCell(x.v(r))).join(','))])}
   // Same rows and columns as the Closed Deals list.
   const rows=finSortRows(finListRows().filter(r=>!fin.status||r.k===fin.status));if(!rows.length)return toast('Nothing to export');
-  const H=['Deal Name','Client','Agency','Invoice #','Amount','Collected','Paid Date','Due Date','Status','Owner'];
-  download(`the-ark-finance-deals-${ymd(new Date())}.csv`,[H.map(csvCell).join(','),...rows.map(r=>[r.o.deal_name,r.o.client?.name||'',r.o.agency?.name||'Direct',r.no,
+  const H=['Deal Name','Client','Agency','Invoiced Date','Invoice #','Amount','Collected','Paid Date','Due Date','Status','Owner'];
+  download(`the-ark-finance-deals-${ymd(new Date())}.csv`,[H.map(csvCell).join(','),...rows.map(r=>[r.o.deal_name,r.o.client?.name||'',r.o.agency?.name||'Direct',fmtDate(r.sent),r.no,
     r.amount,r.collected,fmtDate(r.paid),fmtDate(r.due),INV_STATUS[r.k],r.o.owner_id?nameOf(r.o.owner_id):''].map(csvCell).join(','))])};
 
 $('#backboard').onclick=()=>setTab('board');
