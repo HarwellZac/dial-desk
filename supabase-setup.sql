@@ -2266,12 +2266,17 @@ create table if not exists public.deal_invoices (
   ar_submitted_on date,
   sent_on date,
   paid_on date,
+  collected numeric(14,2),
   notes text not null default '',
   created_by uuid references public.profiles(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz not null default now()
 );
+-- v33: part payments. collected = amount received so far; null = the full amount once paid_on is set.
+alter table public.deal_invoices add column if not exists collected numeric(14,2);
+alter table public.deal_invoices drop constraint if exists deal_invoices_collected_ok;
+alter table public.deal_invoices add constraint deal_invoices_collected_ok check (collected is null or collected >= 0);
 create index if not exists deal_invoices_opp_idx on public.deal_invoices (opp_id, due_date);
 
 -- ---------- Commissions (any number of salespeople, each with their own rate) ----------
