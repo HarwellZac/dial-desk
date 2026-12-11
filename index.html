@@ -986,7 +986,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-11-b';
+const APP_VERSION='2026-12-11-c';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -3928,8 +3928,8 @@ function finListRows(){
   fin.deals.forEach(o=>{if(fin.owner&&o.owner_id!==fin.owner||!finDealIn(o))return;
     const inv=fin.inv.filter(i=>i.opp_id===o.id),shown=inv.filter(finInvIn);
     (inv.length?shown:[null]).forEach(i=>{const has=hasInvNo(i),amount=i?fnum(i.amount):0;
-      // amount = the invoice's own value (shown even before it has an invoice #); billed = what counts as invoiced.
-      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,billed:has?amount:0,collected:has?invPaid(i):0,paid:i?.paid_on||'',sent:i?.sent_on||'',due:i?.due_date||'',k:invKey(i)};
+      // amount/collected = the invoice's own values (shown even before it has an invoice #); billed/got = what counts in the totals.
+      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,billed:has?amount:0,collected:i?invPaid(i):0,got:has?invPaid(i):0,paid:i?.paid_on||'',sent:i?.sent_on||'',due:i?.due_date||'',k:invKey(i)};
       if(!q||[o.deal_name,o.client?.name,o.agency?.name,r.no].join(' ').toLowerCase().includes(q))out.push(r)})});
   return out}
 // Sort keeps each deal's invoices in due-date order (sort is stable).
@@ -3965,7 +3965,7 @@ function renderFinList(){
     :`<tr><td colspan="11"><div class="empty">${fin.deals.length?'No invoices match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
   const [ra,rb]=finLRange();const rTxt=fin.lrange==='all'?'':` · ${{closed:'closed',due:'invoices due',paid:'paid'}[fin.lby]} ${fin.lrange==='custom'&&!fin.lfrom&&!fin.lto?'any time':fmtDate(ra>'0001'?ra:'')+' – '+fmtDate(rb<'9999'?rb:'')}`;
   const need=rows.filter(r=>r.k==='needs').length;
-  $('#ffoot').textContent=`${rows.length} row${rows.length===1?'':'s'}${rTxt} · ${m2(fsum(rows,r=>r.billed))} invoiced · ${m2(fsum(rows,r=>r.collected))} collected`+(need?` · ${need} need${need===1?'s':''} invoicing`:'');
+  $('#ffoot').textContent=`${rows.length} row${rows.length===1?'':'s'}${rTxt} · ${m2(fsum(rows,r=>r.billed))} invoiced · ${m2(fsum(rows,r=>r.got))} collected`+(need?` · ${need} need${need===1?'s':''} invoicing`:'');
   $('#fbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>openFin(tr.dataset.id));
   $('#fbody').querySelectorAll('td[data-ed]').forEach(td=>td.onclick=e=>{e.stopPropagation();finEditCell(td)})}
 // Click-to-edit on the Closed Deals list: Invoiced Date (= Sent To Client), Invoice #, Amount, Collected, Paid Date, Due Date.
