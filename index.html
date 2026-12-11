@@ -185,6 +185,13 @@ dl.kv .sep{grid-column:1/-1;border-top:1px dashed var(--line);margin:3px 0}
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .savebar{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 var(--r) var(--r)}
 .composer{display:grid;gap:8px}
+.setlist{display:grid;gap:6px}.setrow{display:flex;gap:6px;align-items:center}.setrow input{flex:1}
+.notepad{width:100%;min-height:240px;resize:vertical;border:1px solid #eadf9f;border-radius:10px;padding:4px 14px 10px 44px;font-family:inherit;font-size:15px;line-height:28px;color:#3b3520;
+  background:linear-gradient(90deg,transparent 33px,#f3b4b4 33px,#f3b4b4 35px,transparent 35px),repeating-linear-gradient(#fffbe6 0 27px,#e8dfb0 27px 28px);background-attachment:local;box-shadow:inset 0 1px 0 #fff}
+.notepad{background-position:0 4px,0 4px}
+.notepad:focus{outline:2px solid #f5d76e;outline-offset:1px}
+.notepad[readonly]{cursor:default}
+.leadfrom{font-size:11px;font-weight:700;color:#7a5af8;background:#f4f0ff;border-radius:6px;padding:1px 6px}
 .composer .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .tl{list-style:none;margin:0;padding:0;display:grid;max-height:calc(100vh - 160px);min-height:200px;overflow:auto}
 #pnotes textarea,#onotes textarea{min-height:130px;font-size:14px}
@@ -615,6 +622,7 @@ ul.files li .danger{margin-left:auto}
     </div>
     <button class="btn primary" id="newdealtop" data-salesonly hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Deal</button>
     <button class="btn primary" id="newleadbtn" data-call hidden><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Lead</button>
+    <button class="btn ghost" id="settingsbtn" data-owneronly hidden title="Settings: edit the Lead Source, Client Source and Deal Type lists"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="sotxt">Settings</span></button>
     <select id="viewas" class="role viewas" hidden title="Switch which view of The Ark you see" aria-label="View The Ark as"></select>
     <div class="me"><span id="meav"></span><div class="meta"><b id="mename"></b><span id="merole" class="role"></span></div>
       <button class="btn ghost small" id="signout" title="Sign out"><svg class="ic" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span class="sotxt">Sign out</span></button></div>
@@ -773,9 +781,20 @@ ul.files li .danger{margin-left:auto}
     <!-- Reports -->
     <section id="tab-reports" class="page" hidden>
       <div class="pagehead"><div><h1>Reports</h1><p id="rsub">Deals report. Filter, group and export.</p></div>
-        <div class="actions"><div class="seg" id="rview" hidden><button type="button" data-v="appts" aria-pressed="false">Appointments</button><button type="button" data-v="leads" aria-pressed="false">Lead stats</button><button type="button" data-v="opps" aria-pressed="true">Deals</button><button type="button" data-v="calls" aria-pressed="false">Call volume</button><button type="button" data-v="time" aria-pressed="false">Timesheets</button></div>
+        <div class="actions"><div class="seg" id="rview" hidden><button type="button" data-v="myappts" aria-pressed="false">My appointments</button><button type="button" data-v="appts" aria-pressed="false">Appointments</button><button type="button" data-v="leads" aria-pressed="false">Lead stats</button><button type="button" data-v="opps" aria-pressed="true">Deals</button><button type="button" data-v="calls" aria-pressed="false">Call volume</button><button type="button" data-v="time" aria-pressed="false">Timesheets</button></div>
           <button class="btn" id="rexport"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Export CSV</button>
           <button class="btn primary" id="rpdf" data-admin hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>Download PDF</button></div></div>
+      <div id="rep-myappts" class="page" hidden>
+        <div class="kpis" id="makpis"></div>
+        <div class="panel">
+          <div class="aptabs" id="matabs"></div>
+          <div class="filters">
+            <label class="f">Showed<select id="maq"><option value="">All</option><option value="showed">Showed</option><option value="noshow">Didn’t show</option><option value="upcoming">Still to come</option></select></label>
+            <label class="f" style="flex:1 1 200px">Search<input type="search" id="masearch" placeholder="Company or contact" style="width:100%"></label>
+          </div>
+          <div class="tablebox"><table id="matable" class="aptable"></table></div>
+        </div>
+      </div>
       <div id="rep-appts" class="page" hidden>
         <div class="kpis" id="apkpis"></div>
         <div class="panel">
@@ -967,7 +986,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-08-c';
+const APP_VERSION='2026-12-11-a';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1105,7 +1124,7 @@ async function enter(){
     // Admins and the Owner can preview The Ark as a caller or salesperson (this tab only; their database access doesn't change).
     let va='';try{va=sessionStorage.getItem('dd_viewas')||''}catch{}
     if(['owner','admin'].includes(p.role)&&['caller','salesperson'].includes(va))me.role=va;
-    await loadPeople();
+    await Promise.all([loadPeople(),loadSettings()]);
     $('#authview').hidden=true;$('#appview').hidden=false;
     $('#mename').textContent=p.full_name||p.email;
     renderViewAs();
@@ -1137,7 +1156,7 @@ function applyRole(){const a=isAdmin(),sl=canSell();document.querySelectorAll('[
   document.querySelectorAll('[data-sell]').forEach(b=>b.hidden=!sl);document.querySelectorAll('[data-rep]').forEach(b=>b.hidden=!canSeeReports());
   document.querySelectorAll('[data-callonly]').forEach(b=>b.hidden=!isCaller());document.querySelectorAll('[data-call]').forEach(b=>b.hidden=isSales());document.querySelectorAll('[data-salesonly]').forEach(b=>b.hidden=!isSales());
   $('#boardsub').textContent=sl?'Every lead, color-coded by status.':'Your leads, color-coded by status.';applyThx();
-  document.querySelectorAll('[data-fin]').forEach(b=>b.hidden=!canFinance());
+  document.querySelectorAll('[data-fin]').forEach(b=>b.hidden=!canFinance());document.querySelectorAll('[data-owneronly]').forEach(b=>b.hidden=!isOwner());
   // The Finance role works only in Finances: no Leads tab, lead search or New Lead.
   const fr=isFinRole();$('.tabs [data-tab=board]').hidden=fr;$('#gsearch').hidden=fr;if(fr)$('#newleadbtn').hidden=true;
   $('#invrole').querySelector('[value=admin]').hidden=!isOwner();$('#invrole').querySelector('[value=finance]').hidden=!isOwner();}
@@ -1297,7 +1316,7 @@ function renderAbout(){
   const PEN='<svg class="ic iep" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
   const long=(l.about||'').length>260;
   const bio=l.about?esc(l.about):`<span class="add">${ce?'No bio from ZoomInfo yet. Click to add a line or two.':'No bio yet.'}</span>`;
-  const ag=l.agency_name?`<b>${esc(l.agency_name)}</b>${[l.agency_contact,l.agency_phone?fmtPhone(l.agency_phone):'',l.agency_email,l.agency_address?'Address: '+l.agency_address:'',l.agency_billing_address?'Billing: '+l.agency_billing_address:''].filter(Boolean).map(x=>` <span class="muted">· ${esc(x)}</span>`).join('')}`
+  const ag=l.agency_name?`<b>${esc(l.agency_name)}</b>${[l.agency_contact,l.agency_phone?fmtPhone(l.agency_phone):'',l.agency_email,l.agency_billing_address?'Billing: '+l.agency_billing_address:''].filter(Boolean).map(x=>` <span class="muted">· ${esc(x)}</span>`).join('')}`
     :'<span class="muted">Direct</span>';
   // Callers don't have the Company & contact panel, so other imported ZoomInfo details show here too.
   const extra=isCaller()?Object.entries(l.extra||{}):[];
@@ -1314,7 +1333,7 @@ function renderAbout(){
   if(ce){wireInline(box);$('#agedit').onclick=()=>leadAgencyForm(false)}}
 // "Has Agency": who represents this company. logIt = also log the call as Has Agency.
 function leadAgencyForm(logIt){const l=cur;const id=l.id;
-  const F=[['agency_name','Agency name',1],['agency_contact','Contact at the agency'],['agency_phone','Phone'],['agency_email','Email'],['agency_address','Address',0,1],['agency_billing_address','Billing address',0,1]];
+  const F=[['agency_name','Agency name',1],['agency_contact','Contact at the agency'],['agency_phone','Phone'],['agency_email','Email'],['agency_billing_address','Billing address',0,1]];
   // Callers (and admins) log it as a call; a salesperson on someone else's lead just sets the status.
   const viaCall=logIt&&(isAdmin()||l.owner_id===me.id||!l.owner_id);
   openModal(logIt?'Has Agency':'Agency details',`${logIt?'<p class="stat" style="margin:0">Who handles advertising for this company? This logs the call as <b>Has Agency</b>, saves the agency on this lead, adds the agency to your leads as a new lead that notes it represents this company, and adds it to the Agencies tab. It carries over to the deal when the appointment is set.</p>':''}
@@ -1551,7 +1570,11 @@ function filtered(q,withStatus=true){const o=ownerFilter();
   const sts=[...board.statuses].filter(k=>!(isCaller()&&CALLER_HIDDEN.includes(k)));
   // v32: a caller's Appointment Set filter also shows the leads they booked (converted to a deal), even if the lead was handed on.
   const booked=isCaller()&&!board.trash&&withStatus&&sts.includes('appointment');
+  // Admins/Owners: Appointment Set also lists every lead a caller booked (now a deal). With a caller picked, the ones that caller booked.
+  const adminBooked=isAdmin()&&!board.trash&&withStatus&&sts.includes('appointment')&&board.owner!=='__none';
   if(booked){sts.push('converted');q=q.or(`owner_id.eq.${me.id},and(status.eq.converted,converted_by.eq.${me.id})`)}
+  else if(adminBooked){if(!sts.includes('converted')){sts.push('converted');q=o?q.or(`and(owner_id.eq.${o},status.neq.converted),and(status.eq.converted,converted_by.eq.${o})`):q.or('status.neq.converted,converted_by.not.is.null')}
+    else if(o)q=q.eq('owner_id',o)}
   else if(o)q=q.eq('owner_id',o);else if(canSell()&&board.owner==='__none')q=q.is('owner_id',null);
   q=board.trash?q.not('deleted_at','is',null):q.is('deleted_at',null);
   if(withStatus&&sts.length)q=sts.length===1?q.eq('status',sts[0]):q.in('status',sts);
@@ -1588,13 +1611,15 @@ function sortedOne(q){switch(board.trash?'deleted':board.sort){
 let boardSeq=0;
 async function loadBoard(){
   const seq=++boardSeq;renderBoardControls();
-  const cols='id,company,first_name,last_name,title,phone,mobile,company_phone,email,status,owner_id,attempts,last_call_at,callback_at,appt_at,notes,notes_at,notes_by,deleted_at,deleted_by,created_at,sales_owner_id,on_ice_at';
+  const cols='id,company,first_name,last_name,title,phone,mobile,company_phone,email,status,owner_id,attempts,last_call_at,callback_at,appt_at,notes,notes_at,notes_by,deleted_at,deleted_by,created_at,sales_owner_id,on_ice_at,converted_by,converted_at';
   const s=searchTerm(board.search);
   const [r,c,t]=await Promise.all([
     sorted(filtered(sb.from('leads').select(cols,{count:'exact'}))).range(board.page*PAGE,board.page*PAGE+PAGE-1),
     sb.rpc('status_counts',{p_owner:ownerFilter(),p_unassigned:canSell()&&board.owner==='__none',p_search:s?likeEsc(s):'',p_trash:board.trash,...extraFilters()}),
     isAdmin()?sb.rpc('trash_count'):Promise.resolve({data:0}),
-    isCaller()&&!board.trash?(()=>{let b=sb.from('leads').select('id',{count:'exact',head:true}).eq('status','converted').is('deleted_at',null).or(`owner_id.eq.${me.id},converted_by.eq.${me.id}`);if(s)b=b.like('search_text',`%${likeEsc(s)}%`);return b})():Promise.resolve({count:0})]).then(x=>{board.bookedN=Number(x[3]?.count)||0;return x});
+    isCaller()&&!board.trash?(()=>{let b=sb.from('leads').select('id',{count:'exact',head:true}).eq('status','converted').is('deleted_at',null).or(`owner_id.eq.${me.id},converted_by.eq.${me.id}`);if(s)b=b.like('search_text',`%${likeEsc(s)}%`);return b})()
+    :isAdmin()&&!board.trash&&board.owner!=='__none'?(()=>{const o=ownerFilter();let b=sb.from('leads').select('id',{count:'exact',head:true}).eq('status','converted').is('deleted_at',null);b=o?b.eq('converted_by',o):b.not('converted_by','is',null);if(s)b=b.like('search_text',`%${likeEsc(s)}%`);return b})()
+    :Promise.resolve({count:0})]).then(x=>{board.bookedN=Number(x[3]?.count)||0;return x});
   if(seq!==boardSeq)return;
   if(r.error){$('#ltbody').innerHTML=`<tr><td colspan="10"><div class="empty">${esc(friendly(r.error))}</div></td></tr>`;return}
   if(!isSales())loadMyKpis();
@@ -1618,7 +1643,7 @@ function renderBoardControls(){
 function renderBoard(){
   const a=isAdmin(),sc2=canSell();const hid=k=>isCaller()&&CALLER_HIDDEN.includes(k);const all=Object.entries(board.counts).filter(([k])=>!hid(k)).reduce((x,[,y])=>x+y,0);
   $('#chips').innerHTML=`<button class="chip all" data-s="" aria-pressed="${!board.statuses.size&&!board.trash}"><i></i>All leads${board.trash?'':` <b>${all.toLocaleString()}</b>`}</button>`+
-    STATUS_ORDER.filter(k=>!hid(k)&&(k!=='gatekeeper'||board.counts[k]||board.statuses.has(k))).map(k=>`<button class="chip ${sc(k)}" data-s="${k}" aria-pressed="${!board.trash&&board.statuses.has(k)}" ${k==='appointment'&&isCaller()?'title="Includes the leads you booked that are now deals"':''}><i></i>${STATUSES[k]}${board.trash?'':` <b>${((board.counts[k]||0)+(k==='appointment'&&isCaller()?board.bookedN||0:0)).toLocaleString()}</b>`}</button>`).join('')+
+    STATUS_ORDER.filter(k=>!hid(k)&&(k!=='gatekeeper'||board.counts[k]||board.statuses.has(k))).map(k=>`<button class="chip ${sc(k)}" data-s="${k}" aria-pressed="${!board.trash&&board.statuses.has(k)}" ${k==='appointment'&&isCaller()?'title="Includes the leads you booked that are now deals"':k==='appointment'&&isAdmin()?'title="Includes every lead a caller booked (now deals)"':''}><i></i>${STATUSES[k]}${board.trash?'':` <b>${((board.counts[k]||0)+(k==='appointment'&&(isCaller()||isAdmin())?board.bookedN||0:0)).toLocaleString()}</b>`}</button>`).join('')+
     (a?`<button class="chip trash" data-trash="1" aria-pressed="${board.trash}"><i></i>Trash <b>${board.trashN.toLocaleString()}</b></button>`:'');
   // Tap one status to see it, tap more to combine them; "All leads" clears.
   $('#chips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const k=c.dataset.s||'';
@@ -1638,7 +1663,7 @@ function renderBoard(){
   let html='';
   for(const l of board.rows){
     if(grouping){const g=gOf(l);if(g!==lastG){lastG=g;html+=`<tr class="grp"><td colspan="${cols}">${esc(g)}<span>${gCount[g]} on this page</span></td></tr>`}}
-    const next=l.status==='on_ice'&&l.on_ice_at?(a=>(isReusable(a)?'Reusable · ':'')+'On Ice '+iceText(a))(iceAge(l.on_ice_at)):l.status==='converted'?'Converted → '+who(l.sales_owner_id):l.status==='appointment'&&l.appt_at?'Appt '+fmtWhen(l.appt_at):l.callback_at&&OPEN.includes(l.status)?'Callback '+fmtWhen(l.callback_at):'';
+    const next=l.status==='on_ice'&&l.on_ice_at?(a=>(isReusable(a)?'Reusable · ':'')+'On Ice '+iceText(a))(iceAge(l.on_ice_at)):l.status==='converted'?(l.converted_by&&canSell()?'Booked by '+who(l.converted_by)+(l.appt_at?' · Appt '+fmtWhen(l.appt_at):'')+' → ':'Converted → ')+who(l.sales_owner_id):l.status==='appointment'&&l.appt_at?'Appt '+fmtWhen(l.appt_at):l.callback_at&&OPEN.includes(l.status)?'Callback '+fmtWhen(l.callback_at):'';
     const note=l.notes||'';
     html+=`<tr class="click lead-row ${sc(l.status)}" data-id="${l.id}">${a?`<td><input type="checkbox" data-sel="${l.id}" ${board.all||board.sel.has(l.id)?'checked':''} aria-label="Select lead"></td>`:''}
       <td class="wrap"><span class="co">${esc(l.company||'—')}</span></td><td class="wrap">${contactName(l)?`<span class="cn">${esc(contactName(l))}</span>`:'<span class="cn muted">Unknown</span>'}<div class="sub">${esc(l.title||'')}</div></td>
@@ -1738,10 +1763,10 @@ function openNewLead(){
   const ids=Object.values(people).filter(x=>x.active).map(x=>x.id);
   const assign=isAdmin()?`<label class="f wide">Assign to<select name="__owner"><option value="">Unassigned (assign later on Leads)</option>${ids.map(id=>`<option value="${id}">${esc(who(id))}</option>`).join('')}</select></label>`
     :`<p class="stat wide" style="margin:0">This lead will be yours.</p>`;
-  const srcSel=canSell()?`<label class="f wide">Lead Source<select name="lead_source">${opt('','Choose one','')}${LEAD_ORIGINS.map(v=>opt(v,v,'')).join('')}</select></label>`:'';
+  const srcSel=`<label class="f wide">Lead Source<select name="lead_source">${opt('','Choose one','')}${LEAD_ORIGINS.map(v=>opt(v,v,'')).join('')}</select></label>`;
   openModal('New Lead',`<div class="fgrid">${assign}${srcSel}${NEW_LEAD_FIELDS.map(fld).join('')}</div><p class="stat" style="margin:10px 0 0">Add at least a company or a contact name. Leads that match a phone or email already in The Ark can't be added twice.</p>`,
     {submit:'Add lead',onSubmit:async fd=>{
-      const rec={};NEW_LEAD_FIELDS.forEach(([k,l])=>{if(l)rec[k]=String(fd.get(k)||'').trim()});if(canSell())rec.lead_source=String(fd.get('lead_source')||'');
+      const rec={};NEW_LEAD_FIELDS.forEach(([k,l])=>{if(l)rec[k]=String(fd.get(k)||'').trim()});rec.lead_source=String(fd.get('lead_source')||'');
       if(!rec.company&&!rec.first_name&&!rec.last_name){toast('Add a company or a contact name');return false}
       const owner=isAdmin()?(fd.get('__owner')||null):me.id;
       const {data,error}=await sb.rpc('create_lead',{p:rec,p_owner:owner});
@@ -1981,6 +2006,41 @@ const stageChoices=cur=>!isAdmin()&&cur==='closed_won'?['closed_won']:STAGE_ORDE
 const STAGE_PROB={prospecting:10,nurturing:25,proposal:75,agreement:90,closed_won:100,closed_lost:0};
 const CLOSED=['closed_won','closed_lost'];
 const TYPES={first_deal:'New Client',returning:'Returning Client',new_returning_agency:'New Client, Returning Agency'};
+// v34: Owners edit these lists in Settings (top bar). Saved in app_settings; loadSettings() swaps them in at sign-in.
+// TYPES keeps every label ever used (so old deals still read right); DEAL_TYPE_KEYS is what the dropdowns offer.
+let DEAL_TYPE_KEYS=Object.keys(TYPES);
+const typeChoices=cur=>[...new Set([...DEAL_TYPE_KEYS,cur].filter(Boolean))].map(k=>[k,TYPES[k]||k]);
+const SETTING_LISTS=[['lead_sources','Lead Source','Picked when a lead is added, and on the lead’s Company & contact panel.'],
+  ['client_sources','Client Source','On deals and clients (Call Center is filled in automatically when a caller books).'],
+  ['deal_types','Deal Type','On deals and clients.']];
+function applySetting(k,v){if(!Array.isArray(v))return;
+  if(k==='lead_sources')LEAD_ORIGINS.splice(0,LEAD_ORIGINS.length,...v.map(String).filter(Boolean));
+  else if(k==='client_sources')LEAD_SOURCES.splice(0,LEAD_SOURCES.length,...v.map(String).filter(Boolean));
+  else if(k==='deal_types'){const ks=[];v.forEach(t=>{if(t&&t.key&&t.label){TYPES[t.key]=String(t.label);ks.push(t.key)}});if(ks.length)DEAL_TYPE_KEYS=ks}}
+async function loadSettings(){try{const {data,error}=await sb.from('app_settings').select('key,value');if(error)return;(data||[]).forEach(r=>applySetting(r.key,r.value))}catch{}}
+const slugKey=l=>String(l).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40)||'type';
+function openSettings(){if(!isOwner())return;
+  const cur={lead_sources:[...LEAD_ORIGINS],client_sources:[...LEAD_SOURCES],deal_types:DEAL_TYPE_KEYS.map(k=>({key:k,label:TYPES[k]||k}))};
+  const rowH=(k,v,key)=>`<div class="setrow" data-list="${k}"${key?` data-key="${esc(key)}"`:''}><input type="text" value="${esc(v)}" aria-label="Option"><button type="button" class="btn small ghost" data-up title="Move up">↑</button><button type="button" class="btn small ghost danger" data-rm title="Remove">✕</button></div>`;
+  const body=SETTING_LISTS.map(([k,l,h])=>`<div class="fsec">${esc(l)}</div><p class="stat" style="margin:0 0 6px">${esc(h)} Removing an option only takes it off the dropdown; leads and deals that already have it keep it.</p>
+    <div class="setlist" id="set-${k}">${k==='deal_types'?cur[k].map(t=>rowH(k,t.label,t.key)).join(''):cur[k].map(v=>rowH(k,v)).join('')}</div>
+    <button type="button" class="btn small soft" data-add="${k}" style="margin:4px 0 12px">+ Add option</button>`).join('');
+  openModal('Settings',body,{submit:'Save settings',onSubmit:async()=>{
+    const val={};
+    for(const [k] of SETTING_LISTS){const rows=[...document.querySelectorAll(`#set-${k} .setrow`)].map(r=>({v:r.querySelector('input').value.trim(),key:r.dataset.key})).filter(x=>x.v);
+      if(!rows.length){toast('Keep at least one option in each list');return false}
+      if(k==='deal_types'){const used=new Set(rows.map(x=>x.key).filter(Boolean));val[k]=rows.map(x=>{let key=x.key;if(!key){const base=slugKey(x.v);key=base;let i=2;while(used.has(key)||TYPES[key])key=base+'_'+i++;used.add(key)}return {key,label:x.v}})}
+      else val[k]=[...new Set(rows.map(x=>x.v))]}
+    const at=new Date().toISOString();
+    const {error}=await sb.from('app_settings').upsert(SETTING_LISTS.map(([k])=>({key:k,value:val[k],updated_at:at,updated_by:me.id})));
+    if(error){toast(/app_settings|schema cache|does not exist/i.test(error.message||'')?'Run supabase-v34-ark-settings.sql in Supabase first.':friendly(error));return false}
+    Object.entries(val).forEach(([k,v])=>applySetting(k,v));lookups.loaded=false;oppRows=null;
+    toast('Settings saved. Everyone gets the new lists the next time they load The Ark.')},wide:true});
+  $('#mform').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.add){const list=$('#set-'+b.dataset.add);list.insertAdjacentHTML('beforeend',rowH(b.dataset.add,''));list.lastElementChild.querySelector('input').focus()}
+    else if(b.hasAttribute('data-rm'))b.closest('.setrow').remove();
+    else if(b.hasAttribute('data-up')){const r=b.closest('.setrow');if(r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling)}})}
+$('#settingsbtn').onclick=openSettings;
 // Client sources (stored in lead_source on deals, client_source on clients). "Call Center" is set automatically when a caller books the appointment.
 const LEAD_SOURCES=['Call Center','Self-Generated','Inbound','Website','Tradeshow','ZoomInfo','Referral','Agency'];
 // Lead Source on a lead (New Lead form, Company & contact). A deal made from the lead takes it as its Client Source.
@@ -1997,8 +2057,11 @@ const ctHtml=c=>c&&(c.name||c.phone||c.email)?`${c.name?`<b>${esc(c.name)}</b>`:
 function contactFields(rec){return CONTACT_KINDS.map(([k,l])=>`<div class="fsec">${l}</div>${[['name','Name'],['phone','Phone'],['email','Email']].map(([f,fl])=>`<label class="f">${l.split(' ')[0]} ${fl.toLowerCase()}<input type="${f==='email'?'email':'text'}" name="${k}.${f}" data-ct="${k}.${f}" value="${esc(rec?.[k]?.[f]||'')}" autocomplete="off"></label>`).join('')}<span></span>`).join('')}
 function readContacts(fd){const o={};CONTACT_KINDS.forEach(([k])=>{const c={};['name','phone','email'].forEach(f=>{const v=String(fd.get(k+'.'+f)||'').trim();if(v)c[f]=v});o[k]=c});return o}
 const agencyName=o=>o?.agency?.name||'Direct';
-const DEFAULT_PRODUCTS=['TBN Linear','TBN+','TBN Israel','Inspire','YouTube','Interview','Programmer','Award Show'];
-const RETIRED_PRODUCTS=['Watchman','Enlace','Podcast','Social Media'];
+// The product checkboxes. The list is fixed (it never grows with products typed on other deals); a deal that already
+// has a retired product still shows it so it can be unticked.
+const DEFAULT_PRODUCTS=['TBN Linear','TBN+','Production','Inspire','YouTube','Interview','Programmer','Award Show','Other'];
+const RETIRED_PRODUCTS=['Watchman','Enlace','Podcast','Social Media','TBN Israel'];
+const productOpts=sel=>[...new Set([...DEFAULT_PRODUCTS,...(sel||[])])];
 const stagePill=s=>`<span class="pill g-${s}">${esc(STAGES[s]||s)}</span>`;
 const money=v=>{if(v==null||v===''||!isFinite(Number(v)))return'';const n=Number(v);return '$'+n.toLocaleString(undefined,n%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0})};
 const pad2=n=>String(n).padStart(2,'0');
@@ -2029,7 +2092,7 @@ async function loadLookups(force){
   $('#dl-agencies').innerHTML=a.map(x=>`<option value="${esc(x.name)}"></option>`).join('');
 }
 function productsField(sel=[]){
-  const opts=[...new Set([...DEFAULT_PRODUCTS,...(oppRows||[]).flatMap(o=>o.products||[]).filter(p=>!RETIRED_PRODUCTS.includes(p)),...sel])];
+  const opts=productOpts(sel);
   return `<div class="f wide">Products<div class="checks">${opts.map(p=>`<label><input type="checkbox" name="products" value="${esc(p)}" ${sel.includes(p)?'checked':''}>${esc(p)}</label>`).join('')}</div>
     ${isAdmin()?'<input type="text" name="product_other" placeholder="Other products, separated by commas">':''}</div>`}
 function readProducts(fd){return [...new Set([...fd.getAll('products'),...String(fd.get('product_other')||'').split(',').map(s=>s.trim()).filter(Boolean)])]}
@@ -2156,7 +2219,7 @@ $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal
 
 /* ===================== Edit history ===================== */
 const LEAD_LABELS={about:'About company',agency_name:'Agency',agency_contact:'Agency contact',agency_phone:'Agency phone',agency_email:'Agency email',first_name:'First name',last_name:'Last name',title:'Title',company:'Company',phone:'Direct phone',mobile:'Mobile',company_phone:'Company phone',email:'Email',address:'Address',city:'City',state:'State',zip:'ZIP',industry:'Industry',website:'Website',employees:'Employees',revenue:'Revenue',linkedin:'LinkedIn',status:'Status',owner_id:'Caller',sales_owner_id:'Salesperson',callback_at:'Callback',appt_at:'Appointment',appt_rep:'Sales rep',deleted_at:'Trash'};
-const OPP_LABELS={deal_name:'Deal Name',client_id:'Client Name',agency_id:'Agency',owner_id:'Owner',type:'Deal Type',stage:'Stage',probability:'Probability',amount:'Amount',follow_up_date:'Follow Up',close_date:'Close Date',lead_source:'Client Source',billing_contact:'Billing Contact',content_contact:'Content Contact',next_step:'Next Step',description:'Description',products:'Products',contact_name:'Contact',contact_title:'Contact title',contact_email:'Contact email',contact_phone:'Contact phone',appt_at:'Appointment',appt_showed:'Appointment showed',reverted_at:'Sent back to lead',deleted_at:'Deleted'};
+const OPP_LABELS={deal_name:'Deal Name',client_id:'Client Name',agency_id:'Agency',owner_id:'Owner',type:'Deal Type',stage:'Stage',probability:'Probability',amount:'Amount',follow_up_date:'Follow Up',close_date:'Close Date',lead_source:'Client Source',billing_contact:'Billing Contact',content_contact:'Content Contact',next_step:'Next Step',description:'Key Thoughts',products:'Products',contact_name:'Contact',contact_title:'Contact title',contact_email:'Contact email',contact_phone:'Contact phone',appt_at:'Appointment',appt_showed:'Appointment showed',reverted_at:'Sent back to lead',deleted_at:'Deleted'};
 function fmtVal(k,v){
   if(v==null||v===''||(Array.isArray(v)&&!v.length))return'blank';
   switch(k){
@@ -2232,7 +2295,7 @@ async function openConvert(){
     <label class="f">Stage<select name="stage">${stageChoices('').map(k=>opt(k,STAGES[k],'prospecting')).join('')}</select></label>
     <label class="f">Amount<span class="money"><i>$</i><input type="text" name="amount" inputmode="decimal" placeholder="0" value=""></span></label>
     ${productsField([])}
-    <label class="f wide">Description<textarea name="desc">${esc(curNotes.find(n=>!n.deleted_at)?.body||'')}</textarea></label>
+    <label class="f wide">Key Thoughts<textarea name="desc">${esc(curNotes.find(n=>!n.deleted_at)?.body||'')}</textarea></label>
    </div>`;
   openModal(caller?'Appointment Set!':'Convert lead to a deal',body,{submit:caller?'Book appointment & assign':'Convert & assign',wide:true,onSubmit:async fd=>{
     const amt=parseAmount(fd.get('amount'));if(amt===undefined){toast('Enter the amount as a number, like 5000');return false}
@@ -2380,10 +2443,17 @@ async function openOpp(id){
     sb.from('change_log').select('*').eq('row_id',id).order('created_at',{ascending:false}).limit(300),
     sb.from('opp_contacts').select('*').eq('opp_id',id).order('created_at')]);
   if(o.error||!o.data){box.innerHTML=`<div class="panel empty"><h3>That deal isn’t available</h3><button class="btn" id="oback">Back to deals</button></div>`;$('#oback').onclick=()=>loadOpps();return}
-  let lead=null;if(o.data.lead_id){const r=await sb.from('leads').select('id,company,first_name,last_name,converted_at').eq('id',o.data.lead_id).maybeSingle();lead=r.data}
+  let lead=null,leadItems=[];if(o.data.lead_id){const lid=o.data.lead_id;
+    // The caller's notes from the lead (notes + calls with a note) carry over to the deal, read-only.
+    const [r,ln,lc]=await Promise.all([sb.from('leads').select('id,company,first_name,last_name,converted_at').eq('id',lid).maybeSingle(),
+      sb.from('lead_notes').select('*').eq('lead_id',lid).is('deleted_at',null).order('created_at',{ascending:false}).limit(300),
+      sb.from('calls').select('id,caller_id,status,note,created_at').eq('lead_id',lid).neq('note','').order('created_at',{ascending:false}).limit(300)]);
+    lead=r.data;
+    leadItems=[...(ln.data||[]).map(n=>({at:n.created_at,who:n.author_id,body:n.body,tag:'Lead note'})),
+      ...(lc.data||[]).filter(x=>String(x.note||'').trim()).map(x=>({at:x.created_at,who:x.caller_id,body:x.note,tag:'Call · '+(STATUSES[x.status]||x.status)}))]}
   const filter=opp.cur?.o?.id===id?opp.cur.filter:'all';
   const allN=n.data||[];
-  opp.cur={o:o.data,notes:allN.filter(x=>x.kind!=='deliverable'),deliv:allN.filter(x=>x.kind==='deliverable'),hist:h.data||[],contacts:ct.data||[],lead,filter,noteText:'',delivText:opp.cur?.o?.id===id?opp.cur.delivText||'':''};
+  opp.cur={o:o.data,notes:allN.filter(x=>x.kind!=='deliverable'),deliv:allN.filter(x=>x.kind==='deliverable'),hist:h.data||[],contacts:ct.data||[],lead,leadItems,filter,noteText:'',padText:null};
   renderOppDetail();window.scrollTo({top:0});
 }
 const cellS=(k,v)=>`<div><div class="k">${k}</div><div class="v">${v||'<span class="none">—</span>'}</div></div>`;
@@ -2397,7 +2467,7 @@ function renderOppDetail(){
   const C=(k,label,kind='text')=>({t:'clients',id:c.id,k,kind,v:c[k]??'',label});
   const A=(k,label,kind='text',extra={})=>({t:'agencies',id:o.agency?.id,k,kind,v:o.agency?.[k]??'',label,...extra});
   const srcOpts=[...new Set([...LEAD_SOURCES,o.lead_source].filter(Boolean))].map(v=>[v,v]);
-  const typeOpts=Object.entries(TYPES);
+  const typeOpts=typeChoices(o.type);
   box.innerHTML=`<div class="actions"><button class="btn ghost" id="oback">← All deals</button></div>
    ${o.reverted_at?`<div class="banner"><span>This deal was sent back to a lead ${esc(fmtWhen(o.reverted_at))}${o.reverted_by?' by '+esc(nameOf(o.reverted_by)):''}. To make it a deal again, convert the lead again.</span></div>`
      :o.deleted_at?`<div class="banner"><span>This deal was deleted ${esc(fmtWhen(o.deleted_at))}.</span>${isAdmin()?'<button class="btn small" id="orestore">Restore</button>':''}</div>`:''}
@@ -2421,7 +2491,7 @@ function renderOppDetail(){
       ${rowE('Amount',D('amount','money',{label:'Amount'}),esc(money(o.amount)),ed)}${row('Follow Up',followCell(o))}${rowE('Client Source',D('lead_source','select',{opts:[['','—'],...srcOpts],label:'Client Source'}),esc(o.lead_source),ed)}
       ${row('Owner',o.owner_id?personCell(o.owner_id):'')}
       <div class="sep"></div>${row('Billing Contact',ctHtml(o.billing_contact))}${row('Content Contact',ctHtml(o.content_contact))}
-      <div class="sep"></div>${rowE('Description',D('description','area',{label:'Description'}),o.description?`<span style="white-space:pre-wrap">${esc(o.description)}</span>`:'',ed)}
+      <div class="sep"></div>${rowE('Key Thoughts',D('description','area',{label:'Key Thoughts'}),o.description?`<span style="white-space:pre-wrap">${esc(o.description)}</span>`:'',ed)}
     </dl></div></div>${filesPanel()}<div class="panel delivbox" id="odeliv"></div></div>
     <div class="panel"><div class="panel-h"><h3>Client &amp; contacts</h3>${canSell()?'<div class="actions">'+(canEditClient(c)?'<button class="btn small soft" id="cedit">Edit client</button>':'')+(o.agency?'<button class="btn small soft" id="aedit">Edit agency</button>':'')+'</div>':''}</div><div class="panel-b"><dl class="kv">
       ${row('Client Name',`<button class="linkbtn" id="oclient" title="Open this client">${esc(c.name)}</button>`)}${row('Client Owner',c.owner_id?personCell(c.owner_id):'')}${rowE('Phone',C('phone','Phone'),c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'',ce)}${rowE('Website',C('website','Website'),wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'',ce)}
@@ -2430,7 +2500,7 @@ function renderOppDetail(){
         :row('Address',esc([c.address,[c.city,[c.state,c.zip].filter(Boolean).join(' ')].filter(Boolean).join(', '),c.country].filter(Boolean).join(', ')))}
       ${c.description?row('About',`<span style="white-space:pre-wrap">${esc(c.description)}</span>`):''}
       ${row('Client Billing',ctHtml(c.billing_contact))}${row('Client Content',ctHtml(c.content_contact))}
-      ${o.agency?'<div class="sep"></div>'+row('Agency',`<button class="linkbtn" id="oagency">${esc(o.agency.name)}</button>`)+rowE('Agency Source',A('source','Agency Source','select',{opts:[['','—'],...[...new Set([...AGENCY_SOURCES,o.agency.source].filter(Boolean))].map(v=>[v,v])]}),esc(o.agency.source||''),ae)+rowE('Agency contact',A('contact_name','Agency contact'),esc(o.agency.contact_name),ae)+rowE('Agency phone',A('phone','Agency phone'),o.agency.phone?`<span class="mono">${esc(fmtPhone(o.agency.phone))}</span>`:'',ae)+rowE('Agency email',A('email','Agency email'),esc(o.agency.email),ae)+rowE('Agency address',A('address','Agency address'),esc(o.agency.address),ae)+rowE('Billing address',A('billing_address','Billing address'),esc(o.agency.billing_address),ae)+row('Agency Billing',ctHtml(o.agency.billing_contact))+row('Agency Content',ctHtml(o.agency.content_contact)):''}
+      ${o.agency?'<div class="sep"></div>'+row('Agency',`<button class="linkbtn" id="oagency">${esc(o.agency.name)}</button>`)+rowE('Agency Source',A('source','Agency Source','select',{opts:[['','—'],...[...new Set([...AGENCY_SOURCES,o.agency.source].filter(Boolean))].map(v=>[v,v])]}),esc(o.agency.source||''),ae)+rowE('Agency contact',A('contact_name','Agency contact'),esc(o.agency.contact_name),ae)+rowE('Agency phone',A('phone','Agency phone'),o.agency.phone?`<span class="mono">${esc(fmtPhone(o.agency.phone))}</span>`:'',ae)+rowE('Agency email',A('email','Agency email'),esc(o.agency.email),ae)+rowE('Billing address',A('billing_address','Billing address'),esc(o.agency.billing_address),ae)+row('Agency Billing',ctHtml(o.agency.billing_contact))+row('Agency Content',ctHtml(o.agency.content_contact)):''}
     </dl>
       <div class="sep" style="border-top:1px dashed var(--line)"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="eyebrow">Contacts${liveCts.length?' · '+liveCts.length:''}</span>${ed?'<button class="btn small soft" id="ctadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add contact</button>':''}</div>
@@ -2465,28 +2535,33 @@ function renderOppDetail(){
 }
 // Products: tick the boxes right on the deal (same list as every other deal).
 function productsBox(o,ed){const sel=o.products||[];
-  const opts=[...new Set([...DEFAULT_PRODUCTS,...(oppRows||[]).flatMap(x=>x.products||[]).filter(p=>!RETIRED_PRODUCTS.includes(p)),...sel])];
+  const opts=productOpts(sel);
   return `<div class="panel prodbox"><span class="k">Products</span><div class="checks">${opts.map(p=>`<label><input type="checkbox" data-prod="${esc(p)}" ${sel.includes(p)?'checked':''} ${ed?'':'disabled'}>${esc(p)}</label>`).join('')}</div></div>`}
 async function saveProducts(o,list){const prev=o.products||[];
   const {error}=await sb.from('opportunities').update({products:list}).eq('id',o.id);if(error){toast(friendly(error));return openOpp(o.id)}
   oppRows=null;o.products=list;
   toast('Products saved',{undo:async()=>{const {error}=await sb.from('opportunities').update({products:prev}).eq('id',o.id);if(error)throw error;oppRows=null;openOpp(o.id);toast('Products put back')}})}
-// Deliverable Whiteboard: dated list of deliverables completed on the deal (opp_notes with kind 'deliverable').
+// Deliverable Whiteboard: one notepad per deal (opportunities.deliverables_pad). Type anywhere; it saves by itself.
+// Deals that still have the older dated deliverable entries (opp_notes kind 'deliverable') start the pad with them.
+function delivSeed(list){return list.filter(n=>!n.deleted_at).slice().reverse().map(n=>`${fmtDate(n.created_at)} – ${n.body}`).join('\n')}
 function renderDeliverables(){
-  const p=$('#odeliv');if(!p)return;const c=opp.cur;const ed=canEditOpp(c.o);const list=c.deliv||[];const live=list.filter(n=>!n.deleted_at).length;
-  p.innerHTML=`<div class="panel-h"><h3>Deliverable Whiteboard${live?' · '+live:''}</h3></div>
-   <div class="panel-b">${ed?`<div class="composer"><textarea id="odbody" placeholder="List a deliverable that’s done, e.g. 30-second spot aired on TBN Linear…">${esc(c.delivText||'')}</textarea><div class="row"><span class="stat">Stamped with the date and your name · Ctrl+Enter to add</span><button class="btn primary small" id="odadd">Add deliverable</button></div></div>`:''}
-   ${list.length?`<ul class="tl">${list.map(n=>noteItem(n)).join('')}</ul>`:'<p class="stat" style="margin:0">No deliverables listed yet.</p>'}</div>`;
-  const reload=()=>openOpp(c.o.id);
-  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('set_note_deleted',{p_kind:'opp',p_id:+b.dataset.del,p_deleted:true});if(error)return toast(friendly(error));await reload();toast('Deliverable deleted. It stays on the board, struck through.')});
-  p.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{const {error}=await sb.rpc('set_note_deleted',{p_kind:'opp',p_id:+b.dataset.restore,p_deleted:false});if(error)return toast(friendly(error));await reload();toast('Deliverable restored')});
-  p.querySelectorAll('[data-nedit]').forEach(b=>b.onclick=()=>{const n=list.find(x=>x.id===+b.dataset.nedit);if(n)openNoteEdit('opp',n.id,n.body,reload)});
-  if(ed){const ta=$('#odbody');ta.oninput=()=>c.delivText=ta.value;ta.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addDeliverable()}};$('#odadd').onclick=addDeliverable}}
-async function addDeliverable(){
-  const c=opp.cur;const body=String(c.delivText||'').trim();if(!body)return toast('Type the deliverable first');
-  const {data,error}=await sb.from('opp_notes').insert({opp_id:c.o.id,author_id:me.id,body,kind:'deliverable'}).select().single();
-  if(error)return toast(/kind/.test(error.message||'')?'Run supabase-v30-sales-edit-agency.sql in Supabase first.':friendly(error));
-  c.deliv.unshift(data);c.delivText='';renderDeliverables();toast('Deliverable added')}
+  const p=$('#odeliv');if(!p)return;const c=opp.cur;const o=c.o;const ed=canEditOpp(o)&&!o.deleted_at;
+  if(c.padText==null)c.padText=o.deliverables_pad!=null&&o.deliverables_pad!==''?o.deliverables_pad:delivSeed(c.deliv||[]);
+  const when=o.deliverables_at?`Saved ${esc(fmtWhen(o.deliverables_at))}${o.deliverables_by?' by '+esc(nameOf(o.deliverables_by)):''}`:'';
+  p.innerHTML=`<div class="panel-h"><h3>Deliverable Whiteboard</h3><span class="stat" id="odpadst">${when}</span></div>
+   <div class="panel-b"><textarea id="odpad" class="notepad" spellcheck="true" ${ed?'':'readonly'} placeholder="${ed?'Jot a quick note… e.g. 30-second spot aired on TBN Linear 12/4':'Nothing written yet.'}">${esc(c.padText)}</textarea>
+   ${ed?'<div class="stat" style="margin-top:6px">Saves by itself as you type.</div>':''}</div>`;
+  if(!ed)return;
+  const ta=$('#odpad');let t=null;
+  const save=async()=>{clearTimeout(t);t=null;const v=ta.value;if(v===(c.savedPad??o.deliverables_pad??''))return;
+    const st=$('#odpadst');if(st)st.textContent='Saving…';
+    const at=new Date().toISOString();
+    const {error}=await sb.from('opportunities').update({deliverables_pad:v,deliverables_at:at,deliverables_by:me.id}).eq('id',o.id);
+    if(error){if(st)st.textContent='Not saved';return toast(/deliverables/.test(error.message||'')?'Run supabase-v34-ark-settings.sql in Supabase first.':friendly(error))}
+    c.savedPad=v;o.deliverables_pad=v;o.deliverables_at=at;o.deliverables_by=me.id;if(st&&opp.cur===c)st.textContent='Saved just now';};
+  ta.oninput=()=>{c.padText=ta.value;clearTimeout(t);t=setTimeout(save,1200)};
+  ta.onblur=()=>{if(t)save()};
+}
 function contactCard(ct,ed){const gone=!!ct.deleted_at;
   return `<div class="ct ${gone?'gone':''}"><div class="ctop"><span><b>${esc(ct.name||'Unnamed contact')}</b>${ct.title?` <span class="muted">· ${esc(ct.title)}</span>`:''}</span>
     ${ed?(gone?`<button class="btn small" data-ctrestore="${ct.id}">Restore</button>`:`<span class="actions"><button class="btn small ghost" data-ctedit="${ct.id}">Edit</button><button class="btn small ghost danger" data-ctdel="${ct.id}">Remove</button></span>`):''}</div>
@@ -2524,11 +2599,12 @@ async function deleteOpp(o){
   loadOpps()}
 function renderOppNotes(){
   const p=$('#onotes');const c=opp.cur;const ed=canEditOpp(c.o);
-  const items=[...c.notes.map(n=>({k:'note',at:n.created_at,n})),...c.hist.map(h=>({k:'edit',at:h.created_at,h}))]
-    .filter(it=>c.filter==='all'||(c.filter==='notes'?it.k==='note':it.k==='edit')).sort((a,b)=>b.at.localeCompare(a.at));
-  p.innerHTML=`<div class="panel-h"><h3>Notes &amp; history</h3><div class="tlfilter">${[['all','All'],['notes','Notes'],['edits','Edits']].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${c.filter===k}">${l}</button>`).join('')}</div></div>
+  const items=[...c.notes.map(n=>({k:'note',at:n.created_at,n})),...c.hist.map(h=>({k:'edit',at:h.created_at,h})),...(c.leadItems||[]).map(l=>({k:'lead',at:l.at,l}))]
+    .filter(it=>c.filter==='all'||(c.filter==='notes'?it.k==='note'||it.k==='lead':c.filter==='lead'?it.k==='lead':it.k==='edit')).sort((a,b)=>b.at.localeCompare(a.at));
+  const leadItem=l=>`<li><span class="dot note">${ICON.note}</span><div><div class="head"><span class="date">${esc(fmtFull(l.at))}</span><span>${esc(ago(l.at))}</span><b>${esc(nameOf(l.who))}</b><span class="leadfrom">From the lead · ${esc(l.tag)}</span></div><div class="body">${esc(l.body)}</div></div></li>`;
+  p.innerHTML=`<div class="panel-h"><h3>Notes &amp; history</h3><div class="tlfilter">${[['all','All'],['notes','Notes'],...((c.leadItems||[]).length?[['lead','Lead notes']]:[]),['edits','Edits']].map(([k,l])=>`<button type="button" data-f="${k}" aria-pressed="${c.filter===k}">${l}</button>`).join('')}</div></div>
    <div class="panel-b">${ed?`<div class="composer"><textarea id="onbody" placeholder="Add a note about this deal…">${esc(c.noteText)}</textarea><div class="row"><span class="stat">Stamped with the date and your name · Ctrl+Enter to add</span><button class="btn primary small" id="onadd">Add note</button></div></div>`:''}
-   ${items.length?`<ul class="tl">${items.map(it=>it.k==='note'?noteItem(it.n):histItem(it.h,OPP_LABELS,'deal',canUndoOpp(it.h))).join('')}</ul>`:'<p class="stat" style="margin:0">Nothing here yet.</p>'}</div>`;
+   ${items.length?`<ul class="tl">${items.map(it=>it.k==='lead'?leadItem(it.l):it.k==='note'?noteItem(it.n):histItem(it.h,OPP_LABELS,'deal',canUndoOpp(it.h))).join('')}</ul>`:'<p class="stat" style="margin:0">Nothing here yet.</p>'}</div>`;
   p.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{c.filter=b.dataset.f;renderOppNotes()});
   p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>setNoteDeleted('opp',+b.dataset.del,true));
   p.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>setNoteDeleted('opp',+b.dataset.restore,false));
@@ -2613,7 +2689,7 @@ async function openOppForm(o,pre={}){
    <label class="f">Client Name <span class="req">*</span><input type="text" name="client" required list="dl-clients" value="${esc(cName)}" placeholder="Pick a client or type a new one" autocomplete="off"></label>
    <label class="f">Agency Name <span class="hint">optional</span><input type="text" name="agency" list="dl-agencies" value="${esc(aName)}" placeholder="Pick an agency or type a new one" autocomplete="off"><span class="hint" id="agnote"></span></label>
    <label class="f">Deal Owner${isAdmin()?'':' <span class="hint">only admins can change</span>'}<select name="owner_id" ${isAdmin()?'':'disabled'}>${sellers().map(p=>opt(p.id,who(p.id),ownerSel)).join('')}</select></label>
-   <label class="f">Deal Type <span class="req">*</span><select name="type">${Object.entries(TYPES).map(([k,v])=>opt(k,v,o?.type||'first_deal')).join('')}</select></label>
+   <label class="f">Deal Type <span class="req">*</span><select name="type">${typeChoices(o?.type).map(([k,v])=>opt(k,v,o?.type||DEAL_TYPE_KEYS[0]||'first_deal')).join('')}</select></label>
    <label class="f">Stage <span class="req">*</span><select name="stage" id="fstage">${stageChoices(o?.stage).map(k=>opt(k,STAGES[k],o?.stage||'prospecting')).join('')}</select></label>
    <label class="f">Probability (%) <span class="req">*</span><input type="number" name="probability" id="fprob" min="0" max="100" required value="${o?.probability??10}"></label>
    <label class="f">Amount<span class="money"><i>$</i><input type="text" name="amount" inputmode="decimal" placeholder="0" value="${o?.amount!=null?Number(o.amount).toLocaleString(undefined,{maximumFractionDigits:2}):''}"></span></label>
@@ -2622,7 +2698,7 @@ async function openOppForm(o,pre={}){
    ${isNew&&isAdmin()?`<label class="f">Booked by (CSR) <span class="hint">optional · puts it on the Appointments sheet for that caller's credit and bonus</span><select name="csr">${opt('','Nobody (not booked by a caller)','')}${Object.values(people).filter(p=>p.active&&['caller','admin','owner'].includes(p.role)).sort((a,b)=>(a.role==='caller'?0:1)-(b.role==='caller'?0:1)||nameOf(a.id).localeCompare(nameOf(b.id))).map(p=>opt(p.id,nameOf(p.id),'')).join('')}</select></label>
    <label class="f">Appointment date <span class="hint">optional</span><input type="datetime-local" name="appt_at"></label>`:''}
    ${productsField(o?.products||[])}
-   <label class="f wide">Description<textarea name="description">${esc(o?.description||'')}</textarea></label>
+   <label class="f wide">Key Thoughts<textarea name="description">${esc(o?.description||'')}</textarea></label>
    ${contactFields(o||{})}
    ${isNew?`<div class="fsec">First contact <span class="hint" style="text-transform:none;letter-spacing:0">optional · add more contacts on the deal page</span></div>
    ${CT_FIELDS.map(([k,l])=>`<label class="f">${l}<input type="${k==='email'?'email':'text'}" name="ct_${k}"></label>`).join('')}`:''}
@@ -2670,7 +2746,7 @@ async function openClientForm(c,after,pre={}){
     <label class="f">Client Name <span class="req">*</span><input type="text" name="name" required value="${esc(c.name||pre.name||'')}" autocomplete="off"></label>
     <label class="f">Agency Name <span class="hint">optional</span><input type="text" name="agency" list="dl-agencies" value="${esc(ag?.name||pre.agency||'')}" placeholder="Pick an agency or type a new one" autocomplete="off"><span class="hint" id="agnote"></span></label>
     <label class="f">Client Owner${isAdmin()?'':' <span class="hint">only admins can change</span>'}<select name="owner_id" ${isAdmin()?'':'disabled'}>${sellers().map(p=>opt(p.id,who(p.id),c.owner_id||me.id)).join('')}</select></label>
-    <label class="f">Deal Type<select name="client_type">${Object.entries(TYPES).map(([k,v])=>opt(k,v,c.client_type||'first_deal')).join('')}</select></label>
+    <label class="f">Deal Type<select name="client_type">${typeChoices(c.client_type).map(([k,v])=>opt(k,v,c.client_type||DEAL_TYPE_KEYS[0]||'first_deal')).join('')}</select></label>
     <label class="f">Client Source<select name="client_source">${sourceOptions(LEAD_SOURCES,c.client_source||'')}</select></label>
     <label class="f">Follow Up<input type="date" name="follow_up_date" value="${esc(c.follow_up_date||'')}"></label>
     ${CLIENT_F.map(([k,l,w])=>`<label class="f ${w?'wide':''}">${l}<input type="text" name="${k}" value="${esc(c[k]||'')}"></label>`).join('')}
@@ -2700,7 +2776,7 @@ async function openClientForm(c,after,pre={}){
   if(isNew&&pre.agency)$('#mform').querySelector('[name=agency]').dispatchEvent(new Event('change'));
 }
 // Add or edit an agency.
-const AGENCY_F=[['name','Agency Name'],['contact_name','Contact name'],['phone','Phone'],['email','Email'],['website','Website'],['address','Address',1],['billing_address','Billing Address',1]];
+const AGENCY_F=[['name','Agency Name'],['contact_name','Contact name'],['phone','Phone'],['email','Email'],['website','Website'],['billing_address','Billing Address',1]];
 function openAgencyForm(a,after){
   const isNew=!a;a=a||{};
   const body=`<div class="fgrid">${AGENCY_F.map(([k,l,w])=>`<label class="f ${w?'wide':''}">${l}${k==='name'?' <span class="req">*</span>':''}<input type="${k==='email'?'email':'text'}" name="${k}" value="${esc(a[k]||'')}" ${k==='name'?'required':''}></label>`).join('')}
@@ -2777,7 +2853,7 @@ async function openClient(id){
     ${ed?'':'<p class="stat" style="margin:0">Only '+esc(c.owner_id?nameOf(c.owner_id):'the owner')+' or an admin can change this client.</p>'}
     <div class="ocols">
       <div class="ocol"><div class="panel"><div class="panel-h"><h3>Client details</h3></div><div class="panel-b"><dl class="kv">
-        ${rowE('Client Name',C('name','Client Name'),esc(c.name),ed)}${row('Agency',a?esc(a.name):'Direct')}${rowE('Client Owner',C('owner_id','Client Owner','select',{opts:[...new Set([...sellers().map(p=>p.id),c.owner_id].filter(Boolean))].map(x=>[x,nameOf(x)])}),c.owner_id?personCell(c.owner_id):'',ed&&isAdmin())}${rowE('Deal Type',C('client_type','Deal Type','select',{opts:Object.entries(TYPES)}),esc(TYPES[c.client_type]||''),ed)}${rowE('Client Source',C('client_source','Client Source','select',{opts:[['','—'],...[...new Set([...LEAD_SOURCES,c.client_source].filter(Boolean))].map(v=>[v,v])]}),esc(c.client_source),ed)}${row('Follow Up',c.follow_up_date?esc(fmtDate(c.follow_up_date)):'')}
+        ${rowE('Client Name',C('name','Client Name'),esc(c.name),ed)}${row('Agency',a?esc(a.name):'Direct')}${rowE('Client Owner',C('owner_id','Client Owner','select',{opts:[...new Set([...sellers().map(p=>p.id),c.owner_id].filter(Boolean))].map(x=>[x,nameOf(x)])}),c.owner_id?personCell(c.owner_id):'',ed&&isAdmin())}${rowE('Deal Type',C('client_type','Deal Type','select',{opts:typeChoices(c.client_type)}),esc(TYPES[c.client_type]||''),ed)}${rowE('Client Source',C('client_source','Client Source','select',{opts:[['','—'],...[...new Set([...LEAD_SOURCES,c.client_source].filter(Boolean))].map(v=>[v,v])]}),esc(c.client_source),ed)}${row('Follow Up',c.follow_up_date?esc(fmtDate(c.follow_up_date)):'')}
         <div class="sep"></div>${rowE('Phone',C('phone','Phone'),c.phone?`<span class="mono">${esc(fmtPhone(c.phone))}</span>`:'',ed)}${rowE('Website',C('website','Website'),wu?`<a href="${esc(wu)}" target="_blank" rel="noopener">${esc(c.website)}</a>`:'',ed)}
         ${rowE('Industry',C('industry','Industry'),esc(c.industry),ed)}${rowE('Employees',C('employees','Employees'),esc(c.employees),ed)}${rowE('Annual Revenue',C('revenue','Annual Revenue'),esc(fmtMoney(c.revenue)),ed)}
         ${rowE('Street',C('address','Street'),esc(c.address),ed)}${rowE('City',C('city','City'),esc(c.city),ed)}${rowE('State',C('state','State'),esc(c.state),ed)}${rowE('Zip',C('zip','Zip'),esc(c.zip),ed)}${rowE('Country',C('country','Country'),esc(c.country),ed)}
@@ -2836,7 +2912,7 @@ function dateRange(k){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),q=Math
   switch(k){case'this_month':return[d(y,m,1),d(y,m+1,0)];case'last_month':return[d(y,m-1,1),d(y,m,0)];case'this_q':return[d(y,q*3,1),d(y,q*3+3,0)];
     case'last_q':return[d(y,q*3-3,1),d(y,q*3,0)];case'this_year':return[d(y,0,1),d(y,11,31)];case'last90':return[d(y,m,n.getDate()-90),d(y,m,n.getDate())];default:return null}}
 async function loadReports(){
-  showRepView();if(isAdmin())pdfLib().catch(()=>{});const rv=effView();if(rv==='appts')return loadAppts();if(rv==='leads')return loadLeadStats();if(rv==='calls')return loadCallVolume();if(rv==='time')return loadTimesheet();
+  showRepView();if(isAdmin())pdfLib().catch(()=>{});const rv=effView();if(rv==='myappts')return loadMyAppts();if(rv==='appts')return loadAppts();if(rv==='leads')return loadLeadStats();if(rv==='calls')return loadCallVolume();if(rv==='time')return loadTimesheet();
   try{await Promise.all([loadOppRows(true),loadLookups()])}catch(e){$('#rtable').innerHTML=`<tbody><tr><td><div class="empty">${esc(friendly(e))}</div></td></tr></tbody>`;return}
   $('#rowner').innerHTML=ownerOptions(rep.owner,'All owners');
   $('#rstage').innerHTML=opt('','All stages',rep.stage)+opt('open','Open deals',rep.stage)+STAGE_ORDER.map(k=>opt(k,STAGES[k],rep.stage)).join('');
@@ -2920,7 +2996,7 @@ function renderReport(){
 }
 [['rdate','date'],['rstage','stage'],['rowner','owner'],['rtype','type'],['rsource','source'],['rgroup','group']].forEach(([id,k])=>$('#'+id).addEventListener('input',e=>{rep[k]=e.target.value;renderReport()}));
 $('#rsearch').addEventListener('input',e=>{rep.search=e.target.value;renderReport()});
-$('#rexport').onclick=()=>{const rv=effView();if(rv==='appts')return exportAppts();if(rv==='leads')return exportLeadStats();if(rv==='calls')return exportCalls();if(rv==='time')return exportTimesheet();const rows=repRows();if(!rows.length)return toast('No deals to export');
+$('#rexport').onclick=()=>{const rv=effView();if(rv==='myappts')return exportMyAppts();if(rv==='appts')return exportAppts();if(rv==='leads')return exportLeadStats();if(rv==='calls')return exportCalls();if(rv==='time')return exportTimesheet();const rows=repRows();if(!rows.length)return toast('No deals to export');
   const lines=[RCOLS.map(c=>csvCell(c[1])).join(',')];
   rows.forEach(o=>lines.push(RCOLS.map(([c])=>csvCell(c==='created'?fmtDate(o.created_at):c==='amount'?(o.amount??''):c==='follow_up'?fmtDate(o.follow_up_date):repVal(o,c))).join(',')));
   download(`the-ark-deals-${ymd(new Date())}.csv`,lines)};
@@ -2930,14 +3006,14 @@ const cv={month:'',range:'month',from:'',to:'',caller:'',rows:[],hours:{},months
 const SERIES=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'];
 const TEAM_INK='#475467';
 // Which report this person is looking at: callers only ever get their own timesheet.
-function effView(){if(repView==='appts'&&canSell())return'appts';if(repView==='leads'&&isAdmin())return'leads';if(repView==='calls'&&isAdmin())return'calls';if(repView==='time'&&(isAdmin()||isCaller()))return'time';return canSell()?'opps':'time'}
+function effView(){if(repView==='myappts'&&isCaller())return'myappts';if(repView==='appts'&&canSell())return'appts';if(repView==='leads'&&isAdmin())return'leads';if(repView==='calls'&&isAdmin())return'calls';if(repView==='time'&&(isAdmin()||isCaller()))return'time';return canSell()?'opps':'time'}
 function showRepView(){const v=effView();
-  $('#rep-calls').hidden=v!=='calls';$('#rep-opps').hidden=v!=='opps';$('#rep-time').hidden=v!=='time';$('#rep-leads').hidden=v!=='leads';$('#rep-appts').hidden=v!=='appts';
-  const can={appts:canSell(),leads:isAdmin(),opps:canSell(),calls:isAdmin(),time:isAdmin()||isCaller()};$('#rpdf').hidden=!isAdmin();
+  $('#rep-calls').hidden=v!=='calls';$('#rep-opps').hidden=v!=='opps';$('#rep-time').hidden=v!=='time';$('#rep-leads').hidden=v!=='leads';$('#rep-appts').hidden=v!=='appts';$('#rep-myappts').hidden=v!=='myappts';
+  const can={myappts:isCaller(),appts:canSell(),leads:isAdmin(),opps:canSell(),calls:isAdmin(),time:isAdmin()||isCaller()};$('#rpdf').hidden=!isAdmin();
   $('#rview').querySelectorAll('button').forEach(b=>{b.hidden=!can[b.dataset.v];b.setAttribute('aria-pressed',b.dataset.v===v)});
   $('#rview').hidden=Object.values(can).filter(Boolean).length<2;
   $('#rexport').hidden=v==='time'&&!isAdmin();
-  $('#rsub').textContent=v==='appts'?'Every appointment the call center booked. Click any cell to change it.':v==='leads'?'Lead status, appointments and caller results for the team and each caller. Only admins see this.':v==='calls'?'Call volume by caller for today, this week, any dates you pick, or month by month. Only admins see this.'
+  $('#rsub').textContent=v==='myappts'?'The appointments you booked, and which ones showed. Only you and the admins can see this.':v==='appts'?'Every appointment the call center booked. Click any cell to change it.':v==='leads'?'Lead status, appointments and caller results for the team and each caller. Only admins see this.':v==='calls'?'Call volume by caller for today, this week, any dates you pick, or month by month. Only admins see this.'
     :v==='time'?(isAdmin()?'Clocked hours, appointments and pay for every caller. Admins and the owner can fix any entry.':'Your clocked hours, appointments and pay. Only you and the admins can see this.')
     :'Deals report. Filter, group and export.'}
 $('#rview').querySelectorAll('button').forEach(b=>b.onclick=()=>{repView=b.dataset.v;loadReports()});
@@ -3540,7 +3616,7 @@ async function openAgency(id){
         ${(()=>{const e=canSell();const A=(k,label,kind='text',x={})=>({t:'agencies',id:a.id,k,kind,v:a[k]??'',label,...x});
           return rowE('Agency Name',A('name','Agency Name'),esc(a.name),e)+rowE('Agency Source',A('source','Agency Source','select',{opts:[['','—'],...[...new Set([...AGENCY_SOURCES,a.source].filter(Boolean))].map(v=>[v,v])]}),esc(a.source||''),e)
             +rowE('Contact name',A('contact_name','Contact name'),esc(a.contact_name),e)+rowE('Phone',A('phone','Phone'),a.phone?`<span class="mono">${esc(fmtPhone(a.phone))}</span>`:'',e)+rowE('Email',A('email','Email'),esc(a.email),e)
-            +rowE('Address',A('address','Address'),esc(a.address),e)+rowE('Billing Address',A('billing_address','Billing Address'),esc(a.billing_address),e)
+            +rowE('Billing Address',A('billing_address','Billing Address'),esc(a.billing_address),e)
             +rowE('Website',A('website','Website'),webUrl(a.website)?`<a href="${esc(webUrl(a.website))}" target="_blank" rel="noopener">${esc(a.website)}</a>`:'',e)
             +rowE('Agency For',A('agency_for','Agency For'),esc(a.agency_for),e)
             +`<dt>Billing Contact</dt><dd>${ctHtml(a.billing_contact)||'<span class="muted">—</span>'}</dd><dt>Content Contact</dt><dd>${ctHtml(a.content_contact)||'<span class="muted">—</span>'}</dd>`})()}</dl></div></div>${filesPanel()}</div>
@@ -3598,6 +3674,46 @@ async function addAgencyNote(){
 const ap={month:'',rep:'',csr:'',q:'',search:''};
 const apCompany=o=>o.appt_company||o.client?.name||'';
 const apMonth=o=>o.appt_at?monthKey(new Date(o.appt_at)):'none';
+// Reports > My appointments (callers): the appointments they booked, from my_appointments() (v34).
+const ma={rows:[],month:'',q:'',search:''};
+const maDate=a=>a.appt_at?new Date(a.appt_at):a.appt_day?new Date(a.appt_day+'T12:00:00'):null;
+const maResult=a=>{const d=maDate(a);return a.qualified?'showed':!d?'nodate':d>new Date()||(!a.appt_at&&a.appt_day>=todayYmd())?'upcoming':'noshow'};
+const MA_RES={showed:['Showed','#12b76a'],noshow:['Didn’t show','#f04438'],upcoming:['Still to come','#2563eb'],nodate:['No date','#98a2b3']};
+const maMonth=a=>{const d=maDate(a);return d?monthKey(d):'none'};
+async function loadMyAppts(){
+  $('#matable').innerHTML='<tbody><tr><td><div class="empty">Loading…</div></td></tr></tbody>';
+  const {data,error}=await sb.rpc('my_appointments');
+  if(error){$('#matable').innerHTML=`<tbody><tr><td><div class="empty">${esc(/my_appointments/i.test(error.message||'')?'Ask an admin to run supabase-v34-ark-settings.sql in Supabase first.':friendly(error))}</div></td></tr></tbody>`;return}
+  ma.rows=data||[];renderMyAppts()}
+function maRows(){const s=ma.search.trim().toLowerCase();
+  return ma.rows.filter(a=>(!ma.month||maMonth(a)===ma.month)&&(!ma.q||maResult(a)===ma.q)&&(!s||[a.company,a.contact].join(' ').toLowerCase().includes(s)))
+    .sort((a,b)=>((maDate(b)||0)-(maDate(a)||0)))}
+function renderMyAppts(){
+  const all=ma.rows;const cnt={};all.forEach(a=>{const k=maMonth(a);cnt[k]=(cnt[k]||0)+1});
+  const keys=[...new Set([monthKey(new Date()),...Object.keys(cnt).filter(k=>k!=='none')])].sort().reverse();if(cnt.none)keys.push('none');
+  $('#matabs').innerHTML=`<button type="button" data-m="" aria-pressed="${ma.month===''}">All appointments<b>${all.length}</b></button>`+
+    keys.map(k=>`<button type="button" data-m="${k}" aria-pressed="${ma.month===k}">${k==='none'?'No date':esc(monthOf(k).toLocaleDateString([],{month:'long',year:'numeric'}))}<b>${cnt[k]||0}</b></button>`).join('');
+  $('#matabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{ma.month=b.dataset.m;renderMyAppts()});
+  const inTab=all.filter(a=>!ma.month||maMonth(a)===ma.month);const n=k=>inTab.filter(a=>maResult(a)===k).length;
+  const sh=n('showed'),ns=n('noshow');
+  $('#makpis').innerHTML=[[fmtN(inTab.length),'Appointments booked'],[fmtN(sh),'Showed'],[fmtN(ns),'Didn’t show'],[fmtN(n('upcoming')),'Still to come'],[sh+ns?fmtPct(pct(sh,sh+ns)):'—','Show rate']]
+    .map(([v,k])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
+  const rows=maRows();
+  $('#matable').innerHTML=`<thead><tr><th>Company</th><th>Contact</th><th>CSR</th><th class="num">Appointment Date</th><th style="text-align:center">Qualified</th><th>Showed?</th><th class="num">Converted On</th></tr></thead><tbody>`+
+    (rows.length?rows.map(a=>{const [rl,rc]=MA_RES[maResult(a)];
+      return `<tr><td><span class="co">${esc(a.company)||'<span class="muted">—</span>'}</span></td><td>${esc(a.contact)||'<span class="muted">—</span>'}</td>
+        <td><span class="namechip" style="--avc:${colorFor(me.id)}">${esc(a.csr_name||nameOf(me.id))}</span></td>
+        <td class="num">${a.appt_at?`${esc(fmtDate(a.appt_at))}<div class="sub">${esc(fmtTime(a.appt_at))}</div>`:a.appt_day?esc(fmtDate(a.appt_day)):'<span class="muted">—</span>'}</td>
+        <td style="text-align:center"><input type="checkbox" ${a.qualified?'checked':''} disabled aria-label="Qualified"></td>
+        <td><span class="pill" style="background:${rc}1a;color:${rc}">${esc(rl)}</span></td>
+        <td class="num">${a.converted_at?esc(fmtDate(a.converted_at)):'<span class="muted">—</span>'}</td></tr>`}).join('')
+      :`<tr><td colspan="7"><div class="empty">${all.length?'No appointments match.':'No appointments yet. They show up here as soon as you click Appointment Set!'}</div></td></tr>`)+'</tbody>'}
+$('#maq').addEventListener('input',e=>{ma.q=e.target.value;renderMyAppts()});
+$('#masearch').addEventListener('input',e=>{ma.search=e.target.value;renderMyAppts()});
+function exportMyAppts(){const rows=maRows();if(!rows.length)return toast('No appointments to export');
+  const lines=[['Company','Contact','CSR','Appointment Date','Qualified','Showed?','Converted On'].map(csvCell).join(',')];
+  rows.forEach(a=>lines.push([a.company,a.contact,a.csr_name||nameOf(me.id),a.appt_at?fmtDate(a.appt_at)+' '+fmtTime(a.appt_at):a.appt_day?fmtDate(a.appt_day):'',a.qualified?'Yes':'No',MA_RES[maResult(a)][0],a.converted_at?fmtDate(a.converted_at):''].map(csvCell).join(',')));
+  download(`the-ark-my-appointments-${ma.month||'all'}.csv`,lines)}
 // Appointments from the old CSR Details sheet (appt_history): names only, no lead or deal behind them.
 let apHist=[];
 const HIST_COLS={appt_company:'company',contact_name:'contact',rep_name:'sales_rep',csr_name:'csr',appt_showed:'qualified',appt_notes:'notes'};
