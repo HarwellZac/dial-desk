@@ -261,6 +261,7 @@ td.notecell .nd{color:var(--faint);font-size:11.5px;font-weight:700}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;display:grid;gap:2px}
 .kpi b{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.15}
 .kpi span{font-size:12.5px;color:var(--muted)}
+.kpibar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}.kpibar select{width:auto}
 .drop{border:2px dashed var(--line-2);border-radius:var(--r);padding:30px;text-align:center;display:grid;gap:8px;justify-items:center;background:var(--surface-2);cursor:pointer}
 .drop.over{border-color:var(--accent);background:var(--accent-soft)}
 .drop svg.ic{width:28px;height:28px;color:var(--accent)}
@@ -885,6 +886,10 @@ ul.files li .danger{margin-left:auto}
         <div class="actions"><div class="seg" id="fview"><button type="button" data-v="deals" aria-pressed="true">Closed Deals</button><button type="button" data-v="reports" aria-pressed="false">Reports</button></div>
           <button class="btn" id="fexport"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 19h14"/></svg>Export CSV</button></div></div>
       <div id="fin-list" class="page">
+        <div class="kpibar"><span class="stat">Summary For</span>
+          <select id="fky" aria-label="Summary Year"></select>
+          <select id="fkq" aria-label="Summary Quarter"><option value="q1">Q1</option><option value="q2">Q2</option><option value="q3">Q3</option><option value="q4">Q4</option><option value="full">Full Year</option></select>
+          <span class="stat">Collected by Paid Date · Invoiced by Due Date · Closed Won and the other boxes by Closed Date</span></div>
         <div class="kpis" id="fkpis"></div>
         <div class="chips" id="fchips"></div>
         <div class="panel">
@@ -903,7 +908,7 @@ ul.files li .danger{margin-left:auto}
             </select>
           </div>
           <div class="tablebox"><table>
-            <thead><tr><th>Deal Name</th><th>Client</th><th>Agency</th><th>Invoiced Date</th><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Paid Date</th><th>Due Date</th><th>Status</th><th>Owner</th></tr></thead>
+            <thead><tr><th>Deal Name</th><th>Client</th><th>Agency</th><th>Submitted To AR</th><th>Invoiced Date</th><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Paid Date</th><th>Due Date</th><th>Status</th><th>Owner</th></tr></thead>
             <tbody id="fbody"></tbody>
           </table></div>
           <div class="boardfoot"><span class="stat" id="ffoot"></span></div>
@@ -986,7 +991,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-11-c';
+const APP_VERSION='2026-12-14-a';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -3840,7 +3845,8 @@ const ALLOC_SECONDARY=['None','Erick Stakelbeck','Kirk Cameron','Joel Rosenberg'
 const COM_PRESETS=['2','3','4','7.5'];
 const FIN_STATUS={none:'Needs Invoiced',open:'Awaiting Payment',partial:'Partly Paid',overdue:'Overdue',paid:'Paid In Full'};
 const fin={view:'deals',status:'',owner:'',search:'',sort:'closed',deals:[],inv:[],com:[],alc:[],cur:null,loaded:false,
-  rv:'ar',range:'this_year',from:'',to:'',rowner:'',csv:null,lrange:'all',lfrom:'',lto:'',lby:'closed'};
+  rv:'ar',range:'this_year',from:'',to:'',rowner:'',csv:null,lrange:'all',lfrom:'',lto:'',lby:'closed',
+  ky:String(new Date().getFullYear()),kq:'q'+(Math.floor(new Date().getMonth()/3)+1)};
 const fnum=v=>+v||0;
 const fsum=(a,f)=>a.reduce((n,x)=>n+fnum(f(x)),0);
 const m2=v=>money(Math.round(fnum(v)*100)/100)||'$0';
@@ -3916,6 +3922,12 @@ $('#fview').querySelectorAll('button').forEach(b=>b.onclick=()=>{fin.view=b.data
 /* ----- Closed deals list ----- */
 // The list's date filter: closed date of the deal, or a due / paid date on any of its invoices.
 const finLRange=()=>rangeOf(fin.lrange,fin.lfrom,fin.lto);
+// Summary boxes period: fin.ky = year, fin.kq = q1..q4 or full.
+function finKRange(){const y=+fin.ky;if(fin.kq==='full')return [`${y}-01-01`,`${y}-12-31`];const q=+fin.kq.slice(1);return [ymd(new Date(y,(q-1)*3,1)),ymd(new Date(y,q*3,0))]}
+function finYears(){const now=new Date().getFullYear();let lo=now;
+  const see=d=>{const y=+String(d||'').slice(0,4);if(y>1999&&y<lo)lo=y};
+  fin.deals.forEach(o=>see(dayOf(o.closed_at)));fin.inv.forEach(i=>{see(i.due_date);see(i.paid_on)});
+  const hi=Math.max(now,+fin.ky||now),out=[];for(let y=hi;y>=lo;y--)out.push(String(y));return out}
 const finInvIn=i=>{if(fin.lrange==='all'||fin.lby==='closed')return true;const [a,b]=finLRange();const d=fin.lby==='due'?i.due_date:i.paid_on;return !!d&&d>=a&&d<=b};
 function finDealIn(o){if(fin.lrange==='all')return true;const [a,b]=finLRange();
   if(fin.lby==='closed'){const d=dayOf(o.closed_at);return !!d&&d>=a&&d<=b}
@@ -3929,7 +3941,7 @@ function finListRows(){
     const inv=fin.inv.filter(i=>i.opp_id===o.id),shown=inv.filter(finInvIn);
     (inv.length?shown:[null]).forEach(i=>{const has=hasInvNo(i),amount=i?fnum(i.amount):0;
       // amount/collected = the invoice's own values (shown even before it has an invoice #); billed/got = what counts in the totals.
-      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,billed:has?amount:0,collected:i?invPaid(i):0,got:has?invPaid(i):0,paid:i?.paid_on||'',sent:i?.sent_on||'',due:i?.due_date||'',k:invKey(i)};
+      const r={o,i,no:has?String(i.invoice_no).trim():'',amount,billed:has?amount:0,collected:i?invPaid(i):0,got:has?invPaid(i):0,paid:i?.paid_on||'',ar:i?.ar_submitted_on||'',sent:i?.sent_on||'',due:i?.due_date||'',k:invKey(i)};
       if(!q||[o.deal_name,o.client?.name,o.agency?.name,r.no].join(' ').toLowerCase().includes(q))out.push(r)})});
   return out}
 // Sort keeps each deal's invoices in due-date order (sort is stable).
@@ -3942,13 +3954,14 @@ function renderFinList(){
   $('#fowner').innerHTML=opt('','All Owners',fin.owner)+owners.map(id=>opt(id,who(id),fin.owner)).join('');
   $('#flrange').innerHTML=finDateOpts(fin.lrange);$('#flby').value=fin.lby;$('#flfrom').hidden=$('#flto').hidden=fin.lrange!=='custom';$('#flfrom').value=fin.lfrom;$('#flto').value=fin.lto;
   const all=finListRows();
-  const base=[...new Set(all.map(r=>r.o))].map(o=>({o,s:finSum(o)}));const T0=k=>base.reduce((n,x)=>n+x.s[k],0);
-  // With Invoice Due Date or Paid Date picked, Invoiced and Collected count only the invoices in those dates.
-  const byInv=fin.lrange!=='all'&&fin.lby!=='closed';const invs=base.flatMap(x=>x.s.inv).filter(finInvIn).filter(hasInvNo);
-  const T=k=>byInv&&k==='invoiced'?fsum(invs,i=>i.amount):byInv&&k==='paid'?fsum(invs,invPaid):T0(k);
-  const won=base.filter(x=>x.o.stage==='closed_won');
-  $('#fkpis').innerHTML=[[m2(fsum(won,x=>x.o.amount)),`Closed Won · ${won.length} deal${won.length===1?'':'s'}`],[m2(T('invoiced')),'Invoiced'],[m2(T('paid')),'Collected'],
-    [m2(T('outstanding')),'Outstanding'],[m2(T('overdueAmt')),'Overdue'],[m2(T('notInvoiced')),'Not Invoiced Yet'],[m2(T('comOwed')),'Commissions Unpaid']]
+  // Summary boxes: their own Year + Quarter filter (plus Owner); each box uses its own date.
+  $('#fky').innerHTML=finYears().map(y=>opt(y,y,fin.ky)).join('');$('#fkq').value=fin.kq;
+  const [ka,kb]=finKRange(),inK=d=>!!d&&d>=ka&&d<=kb;
+  const kd=fin.deals.filter(o=>!fin.owner||o.owner_id===fin.owner),closedK=kd.filter(o=>inK(dayOf(o.closed_at)));
+  const won=closedK.filter(o=>o.stage==='closed_won'),ids=new Set(kd.map(o=>o.id)),kinv=fin.inv.filter(i=>ids.has(i.opp_id)&&hasInvNo(i));
+  const sums=closedK.map(finSum),S=k=>sums.reduce((n,x)=>n+x[k],0);
+  $('#fkpis').innerHTML=[[m2(fsum(won,o=>o.amount)),`Closed Won · ${won.length} deal${won.length===1?'':'s'}`],[m2(fsum(kinv.filter(i=>inK(i.due_date)),i=>i.amount)),'Invoiced'],
+    [m2(fsum(kinv.filter(i=>inK(i.paid_on)),invPaid)),'Collected'],[m2(S('outstanding')),'Outstanding'],[m2(S('overdueAmt')),'Overdue'],[m2(S('notInvoiced')),'Not Invoiced Yet'],[m2(S('comOwed')),'Commissions Unpaid']]
     .map(([v,k])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
   const cnt={};all.forEach(r=>cnt[r.k]=(cnt[r.k]||0)+1);
   if(fin.status&&!INV_STATUS[fin.status])fin.status='';
@@ -3959,24 +3972,24 @@ function renderFinList(){
   const dash='<span class="muted">—</span>',ed=k=>`data-ed="${k}" title="Click to edit"`;
   $('#fbody').innerHTML=rows.length?rows.map((r,n)=>{const o=r.o;return `<tr class="click" data-id="${o.id}" data-r="${n}"><td class="wrap"><span class="co">${esc(o.deal_name)}</span>${o.stage!=='closed_won'?`<div class="sub">${esc(STAGES[o.stage]||o.stage)} now</div>`:''}</td>
       <td class="wrap">${esc(o.client?.name||'')}</td><td class="wrap">${o.agency?esc(o.agency.name):'<span class="muted">Direct</span>'}</td>
-      <td ${ed('sent')}>${r.sent?esc(fmtDate(r.sent)):dash}</td><td ${ed('no')}>${r.no?`<b>${esc(r.no)}</b>`:dash}</td><td class="num" ${ed('amount')}>${r.amount?esc(m2(r.amount)):'<span class="muted">$0</span>'}</td><td class="num" ${ed('collected')}>${r.collected?esc(m2(r.collected)):'<span class="muted">$0</span>'}</td>
+      <td ${ed('ar')}>${r.ar?esc(fmtDate(r.ar)):dash}</td><td ${ed('sent')}>${r.sent?esc(fmtDate(r.sent)):dash}</td><td ${ed('no')}>${r.no?`<b>${esc(r.no)}</b>`:dash}</td><td class="num" ${ed('amount')}>${r.amount?esc(m2(r.amount)):'<span class="muted">$0</span>'}</td><td class="num" ${ed('collected')}>${r.collected?esc(m2(r.collected)):'<span class="muted">$0</span>'}</td>
       <td ${ed('paid')}>${r.paid?esc(fmtDate(r.paid)):dash}</td><td ${ed('due')}>${r.due?`<span class="${r.k==='overdue'?'overdue':''}">${esc(fmtDate(r.due))}</span>`:dash}</td>
       <td>${finPill(INV_PILL[r.k],INV_STATUS[r.k])}</td><td>${o.owner_id?personCell(o.owner_id):''}</td></tr>`}).join('')
-    :`<tr><td colspan="11"><div class="empty">${fin.deals.length?'No invoices match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
+    :`<tr><td colspan="12"><div class="empty">${fin.deals.length?'No invoices match these filters.':'No Closed Won deals yet. When a deal is marked Closed Won it shows up here.'}</div></td></tr>`;
   const [ra,rb]=finLRange();const rTxt=fin.lrange==='all'?'':` · ${{closed:'closed',due:'invoices due',paid:'paid'}[fin.lby]} ${fin.lrange==='custom'&&!fin.lfrom&&!fin.lto?'any time':fmtDate(ra>'0001'?ra:'')+' – '+fmtDate(rb<'9999'?rb:'')}`;
   const need=rows.filter(r=>r.k==='needs').length;
   $('#ffoot').textContent=`${rows.length} row${rows.length===1?'':'s'}${rTxt} · ${m2(fsum(rows,r=>r.billed))} invoiced · ${m2(fsum(rows,r=>r.got))} collected`+(need?` · ${need} need${need===1?'s':''} invoicing`:'');
   $('#fbody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>openFin(tr.dataset.id));
   $('#fbody').querySelectorAll('td[data-ed]').forEach(td=>td.onclick=e=>{e.stopPropagation();finEditCell(td)})}
-// Click-to-edit on the Closed Deals list: Invoiced Date (= Sent To Client), Invoice #, Amount, Collected, Paid Date, Due Date.
+// Click-to-edit on the Closed Deals list: Submitted To AR, Invoiced Date (= Sent To Client), Invoice #, Amount, Collected, Paid Date, Due Date.
 // Enter or clicking away saves, Esc cancels. On a deal with no invoices, the first thing typed adds an invoice.
-const FIN_EDIT={sent:'sent_on',no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date'};
+const FIN_EDIT={ar:'ar_submitted_on',sent:'sent_on',no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date'};
 function finEditCell(td){
   if(td.querySelector('input'))return;
   const r=fin.rowsShown?.[+td.closest('tr').dataset.r];if(!r)return;const k=td.dataset.ed,i=r.i;
   const cur=k==='collected'?(i&&invPaid(i)?invPaid(i):''):(i?.[FIN_EDIT[k]]??'');
-  const date=k==='paid'||k==='due'||k==='sent';
-  td.innerHTML=`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${esc({sent:'Invoiced Date',no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date'}[k])}">`;
+  const date=k==='paid'||k==='due'||k==='sent'||k==='ar';
+  td.innerHTML=`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${esc({ar:'Submitted To AR',sent:'Invoiced Date',no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date'}[k])}">`;
   const inp=td.querySelector('input');inp.onclick=e=>e.stopPropagation();inp.focus();if(!date)inp.select();
   let done=false;const finish=save=>{if(done)return;done=true;if(save)finSaveCell(r,k,inp.value);else renderFinList()};
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
@@ -3986,6 +3999,7 @@ async function finSaveCell(r,k,raw){
   if(k==='no')patch.invoice_no=raw;
   else if(k==='due')patch.due_date=raw||null;
   else if(k==='sent')patch.sent_on=raw||null;
+  else if(k==='ar')patch.ar_submitted_on=raw||null;
   else if(k==='paid'){patch.paid_on=raw||null;if(!raw&&i?.collected!=null)patch.collected=null} // no paid date = nothing collected
   else{const v=parseAmount(raw);if(v===undefined){toast('Type an amount, like 2500 or 2,500.00');return renderFinList()}
     if(k==='amount')patch.amount=v;
@@ -4013,6 +4027,8 @@ $('#flrange').addEventListener('input',e=>{fin.lrange=e.target.value;renderFinLi
 $('#flby').addEventListener('input',e=>{fin.lby=e.target.value;renderFinList()});
 $('#flfrom').addEventListener('input',e=>{fin.lfrom=e.target.value;renderFinList()});
 $('#flto').addEventListener('input',e=>{fin.lto=e.target.value;renderFinList()});
+$('#fky').addEventListener('input',e=>{fin.ky=e.target.value;renderFinList()});
+$('#fkq').addEventListener('input',e=>{fin.kq=e.target.value;renderFinList()});
 
 /* ----- One deal ----- */
 async function openFin(id){
@@ -4280,8 +4296,8 @@ $('#fexport').onclick=()=>{
     return download(c.name,[c.cols.map(x=>csvCell(x.h)).join(','),...c.rows.map(r=>c.cols.map(x=>csvCell(x.v(r))).join(','))])}
   // Same rows and columns as the Closed Deals list.
   const rows=finSortRows(finListRows().filter(r=>!fin.status||r.k===fin.status));if(!rows.length)return toast('Nothing to export');
-  const H=['Deal Name','Client','Agency','Invoiced Date','Invoice #','Amount','Collected','Paid Date','Due Date','Status','Owner'];
-  download(`the-ark-finance-deals-${ymd(new Date())}.csv`,[H.map(csvCell).join(','),...rows.map(r=>[r.o.deal_name,r.o.client?.name||'',r.o.agency?.name||'Direct',fmtDate(r.sent),r.no,
+  const H=['Deal Name','Client','Agency','Submitted To AR','Invoiced Date','Invoice #','Amount','Collected','Paid Date','Due Date','Status','Owner'];
+  download(`the-ark-finance-deals-${ymd(new Date())}.csv`,[H.map(csvCell).join(','),...rows.map(r=>[r.o.deal_name,r.o.client?.name||'',r.o.agency?.name||'Direct',fmtDate(r.ar),fmtDate(r.sent),r.no,
     r.amount,r.collected,fmtDate(r.paid),fmtDate(r.due),INV_STATUS[r.k],r.o.owner_id?nameOf(r.o.owner_id):''].map(csvCell).join(','))])};
 
 $('#backboard').onclick=()=>setTab('board');
