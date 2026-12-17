@@ -142,6 +142,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 - Page: `clockInState()`/`roundedIn()`/`ctMins()` show "Clock in for 9:15 AM" (button disabled before 9:00 and after 4:50 PM).
 - Callers' Reports tab opens on My appointments (tab click sets `repView='myappts'`; `effView()` default for callers).
 - Deliverable Whiteboard `.notepad` is plain white (same autosave).
+- Finances deal page (`renderFinDetail`, 2026-12-17-b): Client and Agency names link to their pages (`#fclient`/`#fagency`, `canSell()` only, since the Finance role can't open those tabs). Invoice cells are click-to-edit with the Closed Deals list's editor (`finEditCell(td, r, redraw)` / `finSaveCell(..., redraw)`; the deal page passes `finReload`; Notes added as `notes`). A Count column shows "N of M" in due-date order. Duplicate (`data-idup`) inserts a copy with the same invoice #, amount, due date and notes (AR/sent/paid/collected blank), with Undo. Allocation, Secondary and Amount on allocations and Paid Out on commissions use `rie()`. `ALLOCATIONS` gained Inspire; `ALLOC_SECONDARY` gained Teaching and Encouragement (plain text columns, no SQL needed).
 
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.

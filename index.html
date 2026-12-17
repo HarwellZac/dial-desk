@@ -337,6 +337,8 @@ body.thx{background:linear-gradient(180deg,#fffaf3 0,var(--bg) 420px)}
 .fpill.f-paid{background:#e6f7ec;color:#15803d}.fpill.f-overdue{background:#fdecec;color:#b42318}.fpill.f-partial{background:#fff4e0;color:#9a5b00}.fpill.f-open{background:#e8f0fe;color:#1d4ed8}
 #fbody td[data-ed]{cursor:text}#fbody td[data-ed]:hover{box-shadow:inset 0 0 0 1px #93b4f5;background:#f3f7ff}
 #fbody td[data-ed] input{width:100%;min-width:110px;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid #2563eb;border-radius:6px}
+#fin-detail td.fied{cursor:text}#fin-detail td.fied:hover{box-shadow:inset 0 0 0 1px #93b4f5;background:#f3f7ff}
+#fin-detail td.fied input,#fin-detail td.fied textarea{width:100%;min-width:110px;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid #2563eb;border-radius:6px}
 .fpill.f-needs{background:#fff4e0;color:#9a5b00}.chip.f-needs{--c:#d97706}.chip.f-unsent{--c:#667085}.chip.f-ar{--c:#7c3aed}.chip.f-sent{--c:#2563eb}
 .chip.f-none{--c:#667085}.chip.f-open{--c:#2563eb}.chip.f-partial{--c:#d97706}.chip.f-overdue{--c:#d92d20}.chip.f-paid{--c:#15803d}
 .fincols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
@@ -990,7 +992,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-17-a';
+const APP_VERSION='2026-12-17-b';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -3855,8 +3857,8 @@ function download(name,lines){const blob=new Blob(['﻿'+lines.join('\r\n')],{ty
 /* ===================== Finances (v22) ===================== */
 // Everything after a deal is Closed Won: invoices (payment plans), commissions, allocations and finance files.
 // Tables deal_invoices / deal_commissions / deal_allocations; only can_finance() people can read or change them (RLS).
-const ALLOCATIONS=['TBN Linear','TBN+','YouTube','Informal Allocation'];
-const ALLOC_SECONDARY=['None','Erick Stakelbeck','Kirk Cameron','Joel Rosenberg','TBN Israel'];
+const ALLOCATIONS=['TBN Linear','TBN+','YouTube','Informal Allocation','Inspire'];
+const ALLOC_SECONDARY=['None','Erick Stakelbeck','Kirk Cameron','Joel Rosenberg','TBN Israel','Teaching and Encouragement'];
 const COM_PRESETS=['2','3','4','7.5'];
 const FIN_STATUS={none:'Needs Invoiced',open:'Awaiting Payment',partial:'Partly Paid',overdue:'Overdue',paid:'Paid In Full'};
 const fin={view:'deals',status:'',owner:'',search:'',sort:'closed',deals:[],inv:[],com:[],alc:[],cur:null,loaded:false,
@@ -3916,7 +3918,7 @@ async function loadFinInvPanel(box,deals){
 
 async function loadFinData(){
   const [o,i,c,a]=await Promise.all([
-    pageAll(()=>sb.from('opportunities').select('id,deal_name,stage,amount,owner_id,closed_at,created_at,products,lead_source,client:clients(name),agency:agencies(name)').is('deleted_at',null).order('closed_at',{ascending:false,nullsFirst:false}).order('id')),
+    pageAll(()=>sb.from('opportunities').select('id,deal_name,stage,amount,owner_id,client_id,agency_id,closed_at,created_at,products,lead_source,client:clients(name),agency:agencies(name)').is('deleted_at',null).order('closed_at',{ascending:false,nullsFirst:false}).order('id')),
     pageAll(()=>sb.from('deal_invoices').select('*').order('due_date',{nullsFirst:false}).order('created_at')),
     pageAll(()=>sb.from('deal_commissions').select('*').order('created_at')),
     pageAll(()=>sb.from('deal_allocations').select('*').order('created_at'))]);
@@ -3998,43 +4000,47 @@ function renderFinList(){
   $('#fbody').querySelectorAll('td[data-ed]').forEach(td=>td.onclick=e=>{e.stopPropagation();finEditCell(td)})}
 // Click-to-edit on the Closed Deals list: Submitted To AR, Invoiced Date (= Sent To Client), Invoice #, Amount, Collected, Paid Date, Due Date.
 // Enter or clicking away saves, Esc cancels. On a deal with no invoices, the first thing typed adds an invoice.
-const FIN_EDIT={ar:'ar_submitted_on',sent:'sent_on',no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date'};
-function finEditCell(td){
-  if(td.querySelector('input'))return;
-  const r=fin.rowsShown?.[+td.closest('tr').dataset.r];if(!r)return;const k=td.dataset.ed,i=r.i;
+// The deal page (renderFinDetail) uses the same editor, plus Notes; redraw = the view to draw again.
+const FIN_EDIT={ar:'ar_submitted_on',sent:'sent_on',no:'invoice_no',amount:'amount',collected:'collected',paid:'paid_on',due:'due_date',notes:'notes'};
+function finEditCell(td,r,redraw=renderFinList){
+  if(td.querySelector('input,textarea'))return;
+  r=r||fin.rowsShown?.[+td.closest('tr').dataset.r];if(!r)return;const k=td.dataset.ed||td.dataset.ied,i=r.i;
   const cur=k==='collected'?(i&&invPaid(i)?invPaid(i):''):(i?.[FIN_EDIT[k]]??'');
   const date=k==='paid'||k==='due'||k==='sent'||k==='ar';
-  td.innerHTML=`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${esc({ar:'Submitted To AR',sent:'Invoiced Date',no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date'}[k])}">`;
-  const inp=td.querySelector('input');inp.onclick=e=>e.stopPropagation();inp.focus();if(!date)inp.select();
-  let done=false;const finish=save=>{if(done)return;done=true;if(save)finSaveCell(r,k,inp.value);else renderFinList()};
-  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
+  const lab=esc({ar:'Submitted To AR',sent:'Invoiced Date',no:'Invoice #',amount:'Amount',collected:'Collected',paid:'Paid Date',due:'Due Date',notes:'Notes'}[k]);
+  td.innerHTML=k==='notes'?`<textarea rows="3" style="width:100%;min-width:200px" aria-label="${lab}">${esc(String(cur))}</textarea><div class="stat" style="font-size:12px">Enter to save · Shift+Enter for a new line · Esc to cancel</div>`
+    :`<input type="${date?'date':'text'}"${k==='amount'||k==='collected'?' inputmode="decimal"':''} value="${esc(String(cur))}" aria-label="${lab}">`;
+  const inp=td.querySelector('input,textarea');inp.onclick=e=>e.stopPropagation();inp.focus();if(!date)inp.select();
+  let done=false;const finish=save=>{if(done)return;done=true;if(save)finSaveCell(r,k,inp.value,redraw);else redraw()};
+  inp.onkeydown=e=>{if(e.key==='Enter'&&!(k==='notes'&&e.shiftKey)){e.preventDefault();finish(true)}else if(e.key==='Escape'){e.preventDefault();finish(false)}};
   inp.onblur=()=>finish(true)}
-async function finSaveCell(r,k,raw){
+async function finSaveCell(r,k,raw,redraw=renderFinList){
   const i=r.i;raw=String(raw??'').trim();const patch={};
-  if(k==='no')patch.invoice_no=raw;
+  if(k==='notes')patch.notes=raw;
+  else if(k==='no')patch.invoice_no=raw;
   else if(k==='due')patch.due_date=raw||null;
   else if(k==='sent')patch.sent_on=raw||null;
   else if(k==='ar')patch.ar_submitted_on=raw||null;
   else if(k==='paid'){patch.paid_on=raw||null;if(!raw&&i?.collected!=null)patch.collected=null} // no paid date = nothing collected
-  else{const v=parseAmount(raw);if(v===undefined){toast('Type an amount, like 2500 or 2,500.00');return renderFinList()}
+  else{const v=parseAmount(raw);if(v===undefined){toast('Type an amount, like 2500 or 2,500.00');return redraw()}
     if(k==='amount')patch.amount=v;
     // collected is only written for part payments (or to clear one), so full payments work before v33 is run.
     else if(!v){patch.paid_on=null;if(i?.collected!=null)patch.collected=null}
-    else{const amt=fnum(i?.amount);if(amt>0&&v>amt+0.005){toast(`Collected can’t be more than the invoice amount (${m2(amt)})`);return renderFinList()}
+    else{const amt=fnum(i?.amount);if(amt>0&&v>amt+0.005){toast(`Collected can’t be more than the invoice amount (${m2(amt)})`);return redraw()}
       if(amt>0&&v>=amt-0.005){if(i?.collected!=null)patch.collected=null}else patch.collected=v; // the full amount = paid in full
       patch.paid_on=i?.paid_on||todayYmd()}} // a payment needs a paid date: today unless one is there
-  if(!i&&!raw)return renderFinList();
-  if(i&&Object.keys(patch).every(f=>String(i[f]??'')===String(patch[f]??'')))return renderFinList();
+  if(!i&&!raw)return redraw();
+  if(i&&Object.keys(patch).every(f=>String(i[f]??'')===String(patch[f]??'')))return redraw();
   if(i){const old={};Object.keys(patch).forEach(f=>old[f]=i[f]??null);
     const {data,error}=await sb.from('deal_invoices').update(patch).eq('id',i.id).select().single();
-    if(error){toast(finErr(error));return renderFinList()}
-    Object.assign(i,data);renderFinList();
-    toast('Saved',{undo:async()=>{const {data,error}=await sb.from('deal_invoices').update(old).eq('id',i.id).select().single();if(error)throw error;Object.assign(i,data);renderFinList();toast('Change undone')}});
+    if(error){toast(finErr(error));return redraw()}
+    Object.assign(i,data);redraw();
+    toast('Saved',{undo:async()=>{const {data,error}=await sb.from('deal_invoices').update(old).eq('id',i.id).select().single();if(error)throw error;Object.assign(i,data);redraw();toast('Change undone')}});
   }else{
     const {data,error}=await sb.from('deal_invoices').insert({...patch,opp_id:r.o.id}).select().single();
-    if(error){toast(finErr(error));return renderFinList()}
-    fin.inv.push(data);renderFinList();
-    toast(`Invoice added to ${r.o.deal_name}`,{undo:async()=>{const {error}=await sb.from('deal_invoices').delete().eq('id',data.id);if(error)throw error;fin.inv=fin.inv.filter(x=>x.id!==data.id);renderFinList();toast('Invoice removed')}})}}
+    if(error){toast(finErr(error));return redraw()}
+    fin.inv.push(data);redraw();
+    toast(`Invoice added to ${r.o.deal_name}`,{undo:async()=>{const {error}=await sb.from('deal_invoices').delete().eq('id',data.id);if(error)throw error;fin.inv=fin.inv.filter(x=>x.id!==data.id);redraw();toast('Invoice removed')}})}}
 $('#fsearch').addEventListener('input',e=>{fin.search=e.target.value;renderFinList()});
 $('#fowner').addEventListener('input',e=>{fin.owner=e.target.value;renderFinList()});
 $('#fsort').addEventListener('input',e=>{fin.sort=e.target.value;renderFinList()});
@@ -4063,7 +4069,7 @@ function renderFinDetail(){
    ${o.stage!=='closed_won'?`<div class="banner"><span>This deal is no longer Closed Won (it is now ${esc(STAGES[o.stage]||o.stage)}). Its finance records are kept here.</span></div>`:''}
    <div class="panel g-${o.stage}">
      <div class="oh"><div style="min-width:0"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2>${esc(o.deal_name)}</h2>${stagePill(o.stage)}${finPill(s.status)}</div>
-       <div style="margin-top:4px;font-size:14.5px">Client: <b>${esc(o.client?.name||'')}</b> · Agency: <b>${esc(agencyName(o))}</b>${o.owner_id?` · Owner: <b>${esc(nameOf(o.owner_id))}</b>`:''}</div></div>
+       <div style="margin-top:4px;font-size:14.5px">Client: <b>${canSell()&&o.client_id?`<button type="button" class="linkbtn" id="fclient" title="Open this client">${esc(o.client?.name||'')}</button>`:esc(o.client?.name||'')}</b> · Agency: <b>${canSell()?`<button type="button" class="linkbtn" id="fagency" title="Open this agency">${esc(agencyName(o))}</button>`:esc(agencyName(o))}</b>${o.owner_id?` · Owner: <b>${esc(nameOf(o.owner_id))}</b>`:''}</div></div>
        <div class="actions">${canSell()?'<button class="btn soft" id="fopen">Open Deal</button>':''}</div></div>
      <div class="strip">
        ${cellS('Deal Amount',esc(m2(o.amount)))}${cellS('Closed',esc(fmtDate(o.closed_at)))}${cellS('Invoiced',esc(m2(s.invoiced)))}${cellS('Collected',esc(m2(s.paid)))}
@@ -4072,31 +4078,43 @@ function renderFinDetail(){
      </div></div>
    <div class="panel"><div class="panel-h"><div><h3>Invoices${s.inv.length?' · '+s.inv.length:''}</h3><p class="stat" style="margin:2px 0 0">One row per invoice. For a payment plan, add each payment with its own due date.</p></div>
      <button type="button" class="btn small primary" id="finvadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Invoice</button></div>
-     <div class="tablebox"><table><thead><tr><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Due</th><th>Submitted To AR</th><th>Sent To Client</th><th>Paid</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
-     ${s.inv.length?s.inv.map(i=>{const [k,l]=invStatus(i);return `<tr><td><b>${esc(i.invoice_no)||'<span class="muted">—</span>'}</b></td><td class="num">${esc(m2(i.amount))}</td><td class="num">${esc(m2(invPaid(i)))}</td>
-       <td><span class="${!invFull(i)&&i.due_date&&i.due_date<t?'overdue':''}">${esc(fmtDate(i.due_date))}</span></td><td>${esc(fmtDate(i.ar_submitted_on))}</td><td>${esc(fmtDate(i.sent_on))}</td><td>${esc(fmtDate(i.paid_on))}</td>
-       <td>${finPill(k,l)}</td><td class="wrap" style="white-space:pre-wrap;max-width:280px">${esc(i.notes)}</td>${acts('i',i.id,invFull(i)?'':`<button type="button" class="btn small" data-ipay="${i.id}" title="Mark this invoice paid in full today">Paid Today</button> `)}</tr>`}).join('')
-       :`<tr><td colspan="10"><div class="empty">No invoices yet. Click Add Invoice.</div></td></tr>`}</tbody>
-     ${s.inv.length?`<tfoot><tr class="total"><td><b>Total</b></td><td class="num"><b>${esc(m2(s.invoiced))}</b></td><td class="num"><b>${esc(m2(s.paid))}</b></td><td colspan="7" class="stat">${esc(m2(s.paid))} collected · ${esc(m2(s.outstanding))} outstanding${s.notInvoiced?' · '+esc(m2(s.notInvoiced))+' of the deal not invoiced yet':''}</td></tr></tfoot>`:''}</table></div></div>
+     <div class="tablebox"><table><thead><tr><th>Invoice #</th><th class="num">Amount</th><th class="num">Collected</th><th>Due</th><th>Submitted To AR</th><th>Sent To Client</th><th>Paid</th><th>Status</th><th>Notes</th><th>Count</th><th></th></tr></thead><tbody>
+     ${s.inv.length?s.inv.map((i,n)=>{const [k,l]=invStatus(i);const dash='<span class="muted">—</span>',ed=(f,c='')=>`class="fied${c?' '+c:''}" data-ied="${f}" data-iid="${i.id}" title="Click to edit"`;
+       return `<tr><td ${ed('no')}><b>${esc(i.invoice_no)||dash}</b></td><td ${ed('amount','num')}>${esc(m2(i.amount))}</td><td ${ed('collected','num')}>${esc(m2(invPaid(i)))}</td>
+       <td ${ed('due')}>${i.due_date?`<span class="${!invFull(i)&&i.due_date<t?'overdue':''}">${esc(fmtDate(i.due_date))}</span>`:dash}</td><td ${ed('ar')}>${i.ar_submitted_on?esc(fmtDate(i.ar_submitted_on)):dash}</td><td ${ed('sent')}>${i.sent_on?esc(fmtDate(i.sent_on)):dash}</td><td ${ed('paid')}>${i.paid_on?esc(fmtDate(i.paid_on)):dash}</td>
+       <td>${finPill(k,l)}</td><td ${ed('notes')} style="white-space:pre-wrap;max-width:280px">${i.notes?esc(i.notes):dash}</td><td style="white-space:nowrap">${n+1} of ${s.inv.length}</td>${acts('i',i.id,`<button type="button" class="btn small soft" data-idup="${i.id}" title="Add a new invoice with the same details">Duplicate</button> `+(invFull(i)?'':`<button type="button" class="btn small" data-ipay="${i.id}" title="Mark this invoice paid in full today">Paid Today</button> `))}</tr>`}).join('')
+       :`<tr><td colspan="11"><div class="empty">No invoices yet. Click Add Invoice.</div></td></tr>`}</tbody>
+     ${s.inv.length?`<tfoot><tr class="total"><td><b>Total</b></td><td class="num"><b>${esc(m2(s.invoiced))}</b></td><td class="num"><b>${esc(m2(s.paid))}</b></td><td colspan="8" class="stat">${esc(m2(s.paid))} collected · ${esc(m2(s.outstanding))} outstanding${s.notInvoiced?' · '+esc(m2(s.notInvoiced))+' of the deal not invoiced yet':''}</td></tr></tfoot>`:''}</table></div></div>
    ${filesPanel()}
    <div class="fincols">
      <div class="panel"><div class="panel-h"><div><h3>Commissions${s.com.length?' · '+s.com.length:''}</h3><p class="stat" style="margin:2px 0 0">Each salesperson's own rate, on the deal amount. Earned so far follows what has been collected.</p></div>
        <button type="button" class="btn small primary" id="fcomadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Commission</button></div>
        <div class="tablebox"><table><thead><tr><th>Salesperson</th><th>Rate</th><th class="num">Commission</th><th class="num">Earned So Far</th><th>Paid Out</th><th></th></tr></thead><tbody>
        ${s.com.length?s.com.map(c=>`<tr><td class="wrap">${c.person_id?personCell(c.person_id):esc(c.person_name)}${c.notes?`<div class="sub" style="white-space:pre-wrap">${esc(c.notes)}</div>`:''}</td><td>${esc(rateLabel(c))}</td>
-         <td class="num"><b>${esc(m2(comAmt(c,o)))}</b></td><td class="num">${esc(m2(comEarned(c,o,s.paid)))}</td><td>${c.paid_on?esc(fmtDate(c.paid_on)):'<span class="muted">Not yet</span>'}</td>${acts('c',c.id)}</tr>`).join('')
+         <td class="num"><b>${esc(m2(comAmt(c,o)))}</b></td><td class="num">${esc(m2(comEarned(c,o,s.paid)))}</td><td>${rie({t:'deal_commissions',id:c.id,k:'paid_on',kind:'date',v:c.paid_on,label:'Paid Out'},c.paid_on?esc(fmtDate(c.paid_on)):'<span class="muted">Not yet</span>',true)}</td>${acts('c',c.id)}</tr>`).join('')
          :`<tr><td colspan="6"><div class="empty">No commissions yet.</div></td></tr>`}</tbody>
        ${s.com.length?`<tfoot><tr class="total"><td colspan="2"><b>Total</b></td><td class="num"><b>${esc(m2(s.comTotal))}</b></td><td class="num">${esc(m2(fsum(s.com,c=>comEarned(c,o,s.paid))))}</td><td colspan="2" class="stat">${esc(m2(s.comOwed))} not paid out</td></tr></tfoot>`:''}</table></div></div>
      <div class="panel"><div class="panel-h"><div><h3>Allocations${s.alc.length?' · '+s.alc.length:''}</h3><p class="stat" style="margin:2px 0 0">Where this deal's revenue is allocated. Amount is optional.</p></div>
        <button type="button" class="btn small primary" id="falcadd"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add Allocation</button></div>
        <div class="tablebox"><table><thead><tr><th>Allocation</th><th>Secondary</th><th class="num">Amount</th><th></th></tr></thead><tbody>
-       ${s.alc.length?s.alc.map(a=>`<tr><td class="wrap"><b>${esc(a.allocation)}</b>${a.notes?`<div class="sub" style="white-space:pre-wrap">${esc(a.notes)}</div>`:''}</td><td class="wrap">${a.secondary&&a.secondary!=='None'?esc(a.secondary):'<span class="muted">None</span>'}</td>
-         <td class="num">${a.amount!=null?esc(m2(a.amount)):'<span class="muted">—</span>'}</td>${acts('a',a.id)}</tr>`).join('')
+       ${s.alc.length?s.alc.map(a=>{const ch=(list,cur)=>[...new Set([...list,cur].filter(Boolean))].map(x=>[x,x]);return `<tr><td class="wrap"><b>${rie({t:'deal_allocations',id:a.id,k:'allocation',kind:'select',v:a.allocation,opts:ch(ALLOCATIONS,a.allocation),label:'Allocation'},esc(a.allocation),true)}</b>${a.notes?`<div class="sub" style="white-space:pre-wrap">${esc(a.notes)}</div>`:''}</td>
+         <td class="wrap">${rie({t:'deal_allocations',id:a.id,k:'secondary',kind:'select',v:a.secondary||'None',opts:ch(ALLOC_SECONDARY,a.secondary),label:'Secondary allocation'},a.secondary&&a.secondary!=='None'?esc(a.secondary):'<span class="muted">None</span>',true)}</td>
+         <td class="num">${rie({t:'deal_allocations',id:a.id,k:'amount',kind:'money',v:a.amount,label:'Amount'},a.amount!=null?esc(m2(a.amount)):'<span class="muted">—</span>',true)}</td>${acts('a',a.id)}</tr>`}).join('')
          :`<tr><td colspan="4"><div class="empty">No allocations yet.</div></td></tr>`}</tbody>
        ${s.alc.some(a=>a.amount!=null)?`<tfoot><tr class="total"><td colspan="2"><b>Total</b></td><td class="num"><b>${esc(m2(s.allocated))}</b></td><td class="stat">${fnum(o.amount)&&Math.abs(s.allocated-fnum(o.amount))>0.005?esc(m2(fnum(o.amount)-s.allocated))+(s.allocated<fnum(o.amount)?' left':' over'):''}</td></tr></tfoot>`:''}</table></div></div>
    </div>`;
   $('#fback').onclick=()=>{fin.cur=null;loadFin()};
   if($('#fopen'))$('#fopen').onclick=()=>openOpp(o.id);
+  if($('#fclient'))$('#fclient').onclick=()=>openClient(o.client_id);
+  if($('#fagency'))$('#fagency').onclick=()=>openAgency(o.agency_id||'direct');
+  // Click any invoice cell to change it right here (same editor as the Closed Deals list); the page reloads so the order and "1 of 3" follow due dates.
+  box.querySelectorAll('td[data-ied]').forEach(td=>td.onclick=e=>{if(e.target.closest('input,textarea'))return;const i=s.inv.find(x=>x.id===td.dataset.iid);if(i)finEditCell(td,{o,i},finReload)});
+  wireRie(box,finReload);
+  // Duplicate = a new invoice with the same number, amount, due date and notes; AR / sent / paid dates and collected start blank.
+  box.querySelectorAll('[data-idup]').forEach(b=>b.onclick=async()=>{const i=s.inv.find(x=>x.id===b.dataset.idup);if(!i)return;
+    const row={opp_id:o.id,invoice_no:i.invoice_no||'',amount:i.amount,due_date:i.due_date,notes:i.notes||''};
+    const {data,error}=await sb.from('deal_invoices').insert(row).select().single();if(error)return toast(finErr(error));await finReload();
+    toast('Invoice duplicated',{undo:async()=>{const {error}=await sb.from('deal_invoices').delete().eq('id',data.id);if(error)throw error;await finReload();toast('Copy removed')}})});
   $('#finvadd').onclick=()=>invoiceForm(o,null);$('#fcomadd').onclick=()=>commissionForm(o,null);$('#falcadd').onclick=()=>allocationForm(o,null);
   const del=(table,list,label)=>async id=>{const r=list.find(x=>x.id===id);if(!r||!confirm(`Delete this ${label}? This can't be undone.`))return;
     const {error}=await sb.from(table).delete().eq('id',id);if(error)return toast(finErr(error));toast(label[0].toUpperCase()+label.slice(1)+' deleted');finReload()};
