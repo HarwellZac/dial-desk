@@ -31,7 +31,7 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 
 ## Database
 - `supabase-setup.sql` is the full schema: every table, RLS policy, trigger and function. It must stay safe to re-run (`if not exists`, `create or replace`, `drop policy if exists`).
-- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v34). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
+- `supabase-vNN-<topic>.sql` files are stand-alone pastes for each version that changed the database (v7–v36). `supabase-fix-owner.sql` is a one-off repair that makes the earliest login the Owner.
 - To change the database:
   1. Write a new `supabase-vNN-<topic>.sql` with just the change (also re-runnable).
   2. Fold the same change into `supabase-setup.sql`.
@@ -134,6 +134,14 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 - Deal page: caller notes from the lead (live `lead_notes` + calls with a note) show read-only in Notes & history, tagged "From the lead" (`opp.cur.leadItems`, "Lead notes" filter). Products list is fixed (`DEFAULT_PRODUCTS` via `productOpts`; no longer grows with other deals' products); TBN Israel retired, Production and Other added. "Description" on deals is labelled Key Thoughts (column is still `description`).
 - Deliverable Whiteboard is a notepad (`.notepad`): `opportunities.deliverables_pad` (+ `_at`, `_by`), autosaves 1.2 s after typing and on blur; not in the edit history. Deals with old dated entries (`opp_notes` kind `deliverable`) start the pad with them (`delivSeed`).
 - Agencies: only Billing address (the Address box is gone from the agency forms, lead agency form and deal/agency pages; the column stays).
+
+## Version 36 (2026-12-17: caller clock rules)
+- Callers (role `caller` only; admins/Owners unrestricted, even in a preview): no clock-in before 9:00 AM Central; the clock-in time snaps to 15-minute steps with 5 minutes of grace (`round_clock_in()`: :00–:05 → :00, :06–:20 → :15 …), so a rounded-up clock-in can be a few minutes in the future (the page says "your time starts at"; `clock_out()` refuses before it). No clock-in that would start at/after 5:00 PM.
+- Only shifts made by the v36 `clock_in()` for a caller have `time_entries.ruled` = true; `auto_clock_out()` touches only those, so shifts from before v36 are never changed.
+- `auto_clock_out()` closes every open ruled caller shift at 5:00 PM on its start day (`shift_end()`), counting a running break up to 5:00, and adds "Clocked out automatically at 5:00 PM." to the note. Called by `clock_in()`, `clock_out()`, the page's `loadClock()`/`loadTimesheet()`, the 30-second clock timer after 5:00, and a pg_cron job `ark-auto-clock-out` every 5 minutes when pg_cron is available.
+- Page: `clockInState()`/`roundedIn()`/`ctMins()` show "Clock in for 9:15 AM" (button disabled before 9:00 and after 4:50 PM).
+- Callers' Reports tab opens on My appointments (tab click sets `repView='myappts'`; `effView()` default for callers).
+- Deliverable Whiteboard `.notepad` is plain white (same autosave).
 
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.

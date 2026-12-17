@@ -186,10 +186,9 @@ dl.kv .sep{grid-column:1/-1;border-top:1px dashed var(--line);margin:3px 0}
 .savebar{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);background:var(--surface-2);border-radius:0 0 var(--r) var(--r)}
 .composer{display:grid;gap:8px}
 .setlist{display:grid;gap:6px}.setrow{display:flex;gap:6px;align-items:center}.setrow input{flex:1}
-.notepad{width:100%;min-height:240px;resize:vertical;border:1px solid #eadf9f;border-radius:10px;padding:4px 14px 10px 44px;font-family:inherit;font-size:15px;line-height:28px;color:#3b3520;
-  background:linear-gradient(90deg,transparent 33px,#f3b4b4 33px,#f3b4b4 35px,transparent 35px),repeating-linear-gradient(#fffbe6 0 27px,#e8dfb0 27px 28px);background-attachment:local;box-shadow:inset 0 1px 0 #fff}
-.notepad{background-position:0 4px,0 4px}
-.notepad:focus{outline:2px solid #f5d76e;outline-offset:1px}
+.notepad{width:100%;min-height:240px;resize:vertical;border:1px solid var(--line,#e4e7ec);border-radius:12px;padding:14px 16px;font-family:inherit;font-size:15px;line-height:1.6;color:#1d2939;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05);transition:border-color .15s,box-shadow .15s}
+.notepad::placeholder{color:#98a2b3}
+.notepad:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 .notepad[readonly]{cursor:default}
 .leadfrom{font-size:11px;font-weight:700;color:#7a5af8;background:#f4f0ff;border-radius:6px;padding:1px 6px}
 .composer .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
@@ -991,7 +990,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-14-a';
+const APP_VERSION='2026-12-17-a';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1156,7 +1155,7 @@ function allowed(t){if(isFinRole())return t==='fin';if(t==='fin')return canFinan
 function showTab(t){tab=t;const nav=t==='lead'?'board':t;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===nav));TABS.forEach(k=>$('#tab-'+k).hidden=k!==t)}
 function setTab(t){if(!allowed(t))t=isFinRole()?'fin':isSales()?'opps':'board';showTab(t);
   if(t==='fin')loadFin();else if(t==='lead')selectLead(cur.id);else if(t==='board')loadBoard();else if(t==='team')loadTeam();else if(t==='opps')loadOpps();else if(t==='agencies')loadAgencies();else if(t==='clients')loadClients();else if(t==='reports')loadReports();else if(t==='clock')loadClock()}
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='reports'&&canSell())repView='appts';setTab(b.dataset.tab)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='reports'&&canSell())repView='appts';if(b.dataset.tab==='reports'&&isCaller())repView='myappts';setTab(b.dataset.tab)});
 function applyRole(){const a=isAdmin(),sl=canSell();document.querySelectorAll('[data-admin]').forEach(b=>b.hidden=!a);
   document.querySelectorAll('[data-sell]').forEach(b=>b.hidden=!sl);document.querySelectorAll('[data-rep]').forEach(b=>b.hidden=!canSeeReports());
   document.querySelectorAll('[data-callonly]').forEach(b=>b.hidden=!isCaller());document.querySelectorAll('[data-call]').forEach(b=>b.hidden=isSales());document.querySelectorAll('[data-salesonly]').forEach(b=>b.hidden=!isSales());
@@ -3011,7 +3010,7 @@ const cv={month:'',range:'month',from:'',to:'',caller:'',rows:[],hours:{},months
 const SERIES=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'];
 const TEAM_INK='#475467';
 // Which report this person is looking at: callers only ever get their own timesheet.
-function effView(){if(repView==='myappts'&&isCaller())return'myappts';if(repView==='appts'&&canSell())return'appts';if(repView==='leads'&&isAdmin())return'leads';if(repView==='calls'&&isAdmin())return'calls';if(repView==='time'&&(isAdmin()||isCaller()))return'time';return canSell()?'opps':'time'}
+function effView(){if(repView==='myappts'&&isCaller())return'myappts';if(repView==='appts'&&canSell())return'appts';if(repView==='leads'&&isAdmin())return'leads';if(repView==='calls'&&isAdmin())return'calls';if(repView==='time'&&(isAdmin()||isCaller()))return'time';return canSell()?'opps':isCaller()?'myappts':'time'}
 function showRepView(){const v=effView();
   $('#rep-calls').hidden=v!=='calls';$('#rep-opps').hidden=v!=='opps';$('#rep-time').hidden=v!=='time';$('#rep-leads').hidden=v!=='leads';$('#rep-appts').hidden=v!=='appts';$('#rep-myappts').hidden=v!=='myappts';
   const can={myappts:isCaller(),appts:canSell(),leads:isAdmin(),opps:canSell(),calls:isAdmin(),time:isAdmin()||isCaller()};$('#rpdf').hidden=!isAdmin();
@@ -3172,6 +3171,18 @@ const PAY_RATE=18, APPT_BONUS=50; // $ per hour worked, $ per appointment set
 const CTF=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
 // The Central-time date (YYYY-MM-DD) a moment falls on. Shifts count toward the day they started.
 function ctDay(iso){const p={};CTF.formatToParts(new Date(iso)).forEach(x=>p[x.type]=x.value);return `${p.year}-${p.month}-${p.day}`}
+// v36 clock rules for callers (Central time): clock in from 9:00 AM, in 15-minute steps with a 5-minute grace
+// (9:00–9:05 → 9:00, 9:06–9:20 → 9:15, ...), and every open shift ends at 5:00 PM. clock_in()/auto_clock_out() enforce it.
+const CTT=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function ctMins(d){const p={};CTT.formatToParts(d).forEach(x=>p[x.type]=x.value);return (+p.hour)*60+(+p.minute)}
+const CLOCK_OPEN=9*60,CLOCK_CLOSE=17*60;
+const roundedIn=m=>{const q=Math.floor(m/15)*15;return m-q<=5?q:q+15};
+const hm12=m=>`${(Math.floor(m/60)+11)%12+1}:${pad2(m%60)} ${m<720?'AM':'PM'}`;
+function clockInState(){const m=ctMins(new Date());const r=roundedIn(m);
+  if(m<CLOCK_OPEN)return {ok:false,msg:'Clock-in opens at 9:00 AM.'};
+  if(r>=CLOCK_CLOSE)return {ok:false,msg:'Clock-in is closed for today. Shifts end at 5:00 PM.'};
+  return {ok:true,at:hm12(r)}}
+const pastFive=e=>ctDay(e.clock_in)<ctDay(new Date())||ctMins(new Date())>=CLOCK_CLOSE;
 const shiftMins=e=>e.clock_out?Math.max(0,Math.round((new Date(e.clock_out)-new Date(e.clock_in))/60000)-(e.break_minutes||0)):null;
 const fmtHM=m=>m==null?'—':`${Math.floor(m/60)}h ${pad2(Math.round(m%60))}m`;
 const fmtTime=iso=>new Date(iso).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -3193,6 +3204,7 @@ function curPeriod(){const t=ctDay(new Date());const [y,m,d]=t.split('-').map(Nu
 async function loadClock(){
   if(!isCaller())return;const box=$('#clock');
   const [pa]=curPeriod();const since=new Date(pa+'T00:00:00');since.setDate(since.getDate()-1);
+  await sb.rpc('auto_clock_out').then(()=>{},()=>{});
   const {data,error}=await sb.from('time_entries').select('*').eq('caller_id',me.id).or(`clock_out.is.null,clock_in.gte."${since.toISOString()}"`).order('clock_in',{ascending:false}).limit(200);
   if(error){box.innerHTML=`<span class="stat">${esc(timeErr(error))}</span>`;return}
   const today=ctDay(new Date());clock.entry=(data||[]).find(e=>!e.clock_out)||null;
@@ -3214,14 +3226,16 @@ $('#clkfull').onclick=()=>{repView='time';setTab('reports')};
 function renderClock(){
   const box=$('#clock'),e=clock.entry;clearInterval(clock.timer);
   $('#clkdot').className='tabdot'+(e?(e.break_started_at?' brk':' on'):'');$('#clkdot').title=e?(e.break_started_at?'On break':'Clocked in'):'Clocked out';
-  if(!e){box.innerHTML=`<div class="clk"><span class="cdot"></span><div><b>You’re clocked out</b><div class="stat">${clock.doneToday?'Worked today: '+fmtHM(clock.doneToday):'Clock in when you start calling.'}</div></div></div>
-      <div class="actions"><button class="btn primary" id="clkin">Clock in</button></div>`;
-    $('#clkin').onclick=()=>clockAct('clock_in',{},'Clocked in. Have a good shift!');return}
+  if(!e){const cs=clockInState();
+    box.innerHTML=`<div class="clk"><span class="cdot"></span><div><b>You’re clocked out</b><div class="stat">${clock.doneToday?'Worked today: '+fmtHM(clock.doneToday)+' · ':''}${cs.ok?`Clocking in now counts from <b>${cs.at}</b> (15-minute steps, 5 minutes grace).`:esc(cs.msg)}</div></div></div>
+      <div class="actions"><button class="btn primary" id="clkin" ${cs.ok?'':'disabled'}>${cs.ok?'Clock in for '+cs.at:'Clock in'}</button></div>`;
+    $('#clkin').onclick=()=>{const c=clockInState();if(!c.ok)return toast(c.msg);clockAct('clock_in',{},`Clocked in for ${c.at}. Have a good shift!`)};
+    clock.timer=setInterval(()=>{if(!clock.entry)renderClock()},20000);return}
   const L=liveMins(e),onBreak=!!e.break_started_at,sameDay=ctDay(e.clock_in)===ctDay(new Date());
   const stale=Date.now()-new Date(e.clock_in)>16*3600e3;
   box.innerHTML=`<div class="clk"><span class="cdot ${onBreak?'brk':'on'}"></span><div>
-      <b>${onBreak?'On break since '+esc(fmtTime(e.break_started_at)):'Clocked in since '+esc(sameDay?fmtTime(e.clock_in):fmtFull(e.clock_in))}</b>
-      <div class="stat">Worked ${fmtHM(L.worked)} · Break ${L.brk} min${clock.doneToday?' · Earlier today '+fmtHM(clock.doneToday):''}</div></div></div>
+      <b>${onBreak?'On break since '+esc(fmtTime(e.break_started_at)):(new Date(e.clock_in)>new Date()?'Clocked in · your time starts at ':'Clocked in since ')+esc(sameDay?fmtTime(e.clock_in):fmtFull(e.clock_in))}</b>
+      <div class="stat">Worked ${fmtHM(L.worked)} · Break ${L.brk} min${clock.doneToday?' · Earlier today '+fmtHM(clock.doneToday):''}${e.ruled?' · You’re clocked out automatically at 5:00 PM.':''}</div></div></div>
     <div class="actions"><label class="f brkf">Break minutes<input type="text" inputmode="numeric" id="clkbrk" value="${L.brk}" ${onBreak?'disabled':''} aria-label="Break minutes"></label>
       <button class="btn" id="clkbreak">${onBreak?'End break':'Start break'}</button><button class="btn primary" id="clkout">Clock out</button></div>
     ${stale?'<div class="warnline">You’ve been clocked in for more than 16 hours. If you forgot to clock out, clock out now and ask an admin to fix the time.</div>':''}`;
@@ -3229,7 +3243,7 @@ function renderClock(){
   $('#clkout').onclick=clockOutForm;
   $('#clkbrk').onchange=ev=>{const n=parseBreak(ev.target.value);if(n==null){toast('Enter break minutes as a whole number, like 30');return renderClock()}
     clockAct('set_break',{p_minutes:n},`Break set to ${n} min`)};
-  clock.timer=setInterval(()=>{if(clock.entry&&document.activeElement?.id!=='clkbrk'){renderClock();if(tab==='clock')renderClockPeriod()}},30000)}
+  clock.timer=setInterval(()=>{if(clock.entry?.ruled&&pastFive(clock.entry))return loadClock();if(clock.entry&&document.activeElement?.id!=='clkbrk'){renderClock();if(tab==='clock')renderClockPeriod()}},30000)}
 async function clockAct(fn,args,msg){if(clock.busy)return;clock.busy=true;
   try{const {error}=await sb.rpc(fn,args);if(error)return toast(timeErr(error));toast(msg)}finally{clock.busy=false;loadClock()}}
 function clockOutForm(){const e=clock.entry;if(!e)return;const L=liveMins(e);
@@ -3248,6 +3262,7 @@ function tsRange(){const [y,m]=ts.month.split('-').map(Number);const last=pad2(n
   return ts.period==='1'?[`${k}-01`,`${k}-15`]:ts.period==='2'?[`${k}-16`,`${k}-${last}`]:[`${k}-01`,`${k}-${last}`]}
 function tsPeriodLabel(){const [a,b]=tsRange();const d=x=>new Date(x+'T12:00:00').toLocaleDateString([],{month:'short',day:'numeric'});return `${d(a)} – ${d(b)}, ${ts.month.slice(0,4)}`}
 async function loadTimesheet(){
+  await sb.rpc('auto_clock_out').then(()=>{},()=>{});
   const now=new Date();if(!ts.month)ts.month=monthKey(now);if(!ts.period)ts.period=now.getDate()<=15?'1':'2';
   $('#tsmonth').innerHTML=Array.from({length:13},(_,i)=>new Date(now.getFullYear(),now.getMonth()-i,1)).map(d=>opt(monthKey(d),monthName(d),ts.month)).join('');
   $('#tsperiod').value=ts.period;
