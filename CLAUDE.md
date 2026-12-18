@@ -144,6 +144,9 @@ node -e "const s=require('fs').readFileSync('index.html','utf8');[...s.matchAll(
 - Deliverable Whiteboard `.notepad` is plain white (same autosave).
 - Finances deal page (`renderFinDetail`, 2026-12-17-b): Client and Agency names link to their pages (`#fclient`/`#fagency`, `canSell()` only, since the Finance role can't open those tabs). Invoice cells are click-to-edit with the Closed Deals list's editor (`finEditCell(td, r, redraw)` / `finSaveCell(..., redraw)`; the deal page passes `finReload`; Notes added as `notes`). A Count column shows "N of M" in due-date order. Duplicate (`data-idup`) inserts a copy with the same invoice #, amount, due date and notes (AR/sent/paid/collected blank), with Undo. Allocation, Secondary and Amount on allocations and Paid Out on commissions use `rie()`. `ALLOCATIONS` gained Inspire; `ALLOC_SECONDARY` gained Teaching and Encouragement (plain text columns, no SQL needed).
 
+## 2026-12-18: Financial Summary on deal pages
+- Every deal page shows a "Financial Summary" panel under Products for `canFinance()` people only (same `finInvPanel(title)` + `loadFinInvPanel(box, deals, one)`; passing the deal as `one` adds the summary boxes and drops the Deal column). Boxes: Deal Amount, Invoiced, Collected, Outstanding, then Overdue (if any) or Not Invoiced Yet. Invoiced/Collected skip invoices with no invoice # (same rule as `finSum()`); the table footer still totals every row, like the client page. "Open In Finances" shows on Closed Won deals or deals with invoices. No SQL: `deal_invoices` RLS already limits reads to `can_finance()`.
+
 ## Pay rules
 $18/hour + $50 per appointment that SHOWED (`PAY_RATE`, `APPT_BONUS`). Hours = clock_out − clock_in − break, rounded to 2 decimals before multiplying. Pay periods: 1st–15th and 16th–end of month. "Booked" appointments are shown for information only.
 

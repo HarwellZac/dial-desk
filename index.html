@@ -160,7 +160,8 @@ select.viewas{height:32px;font-size:11px;width:auto;min-width:0;flex:0 0 auto}
 .strip .k{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
 .strip .v{margin-top:2px;font-weight:600;overflow-wrap:anywhere;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .strip .v.num{font-size:15.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
-@media (max-width:760px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.strip.s5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:760px){.strip,.strip.s5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .strip .v .none{color:var(--faint);font-weight:500;font-family:var(--sans);font-size:13.5px}
 .copy{border:1px solid var(--line-2);background:var(--surface);border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer;font-family:var(--sans)}
 .copy:hover{color:var(--accent);border-color:var(--accent)}
@@ -992,7 +993,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-17-b';
+const APP_VERSION='2026-12-18';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -2491,6 +2492,7 @@ function renderOppDetail(){
    ${o.deleted_at?'':followBox(o,ed,CLOSED.includes(o.stage))}
    ${o.lead_id||o.converted_by?apptBox(o,ed):''}
    ${productsBox(o,ed)}
+   ${finInvPanel('Financial Summary')}
    <div class="ocols">
     <div class="ocol"><div class="panel"><div class="panel-h"><h3>Deal details</h3>${ed?'<button class="btn small soft" id="oedit2">Edit</button>':''}</div><div class="panel-b"><dl class="kv">
       ${rowE('Deal Name',D('deal_name','text',{label:'Deal Name'}),esc(o.deal_name),ed)}${row('Client Name',esc(c.name))}${row('Agency',esc(agencyName(o)))}${rowE('Deal Type',D('type','select',{opts:typeOpts,label:'Deal Type'}),esc(TYPES[o.type]),ed)}${row('Stage',stagePill(o.stage))}${rowE('Probability',D('probability','number',{max:100,label:'Probability'}),o.probability+'%',ed)}
@@ -2529,7 +2531,7 @@ function renderOppDetail(){
   if(canSell()){if($('#cedit'))$('#cedit').onclick=()=>openClientForm(c,()=>openOpp(o.id));if(o.agency)$('#aedit').onclick=()=>openAgencyForm(o.agency)}
   $('#oclient').onclick=()=>openClient(c.id);if($('#oagency'))$('#oagency').onclick=()=>openAgency(o.agency.id);
   if(!o.deleted_at)wireFollow(box,'opp',o,()=>openOpp(o.id));
-  loadFiles('opp',o.id,ed);
+  loadFiles('opp',o.id,ed);loadFinInvPanel(box,[o],o);
   box.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy,b));
   if(ed){$('#ctadd').onclick=()=>openContactForm(null);
     box.querySelectorAll('[data-ctedit]').forEach(b=>b.onclick=()=>openContactForm(contacts.find(x=>x.id===b.dataset.ctedit)));
@@ -3898,9 +3900,10 @@ function invStatus(i){const k=invKey(i);return [INV_PILL[k],INV_STATUS[k]]}
 const finPill=(k,l)=>`<span class="fpill f-${k}">${esc(l||FIN_STATUS[k])}</span>`;
 const finErr=e=>{const m=String(e?.message||e||'');if(/collected/i.test(m)&&/column|schema cache/i.test(m))return 'Part payments aren’t set up yet. Run supabase-v33-invoice-collected.sql in Supabase first.';return /deal_invoices|deal_commissions|deal_allocations|can_finance|set_finance|finance/i.test(m)&&/does not exist|schema cache|relation|column|function/i.test(m)?'Finances aren’t set up yet. Run supabase-v22-finances.sql in Supabase first.':friendly(e)};
 
-// Invoices panel on a client or agency page: finance people only (deal_invoices RLS is can_finance()).
-function finInvPanel(){return canFinance()?'<div class="panel fininvbox"><div class="panel-h"><h3>Invoices</h3></div><div class="panel-b"><span class="stat">Loading…</span></div></div>':''}
-async function loadFinInvPanel(box,deals){
+// Invoices panel on a client, agency or deal page: finance people only (deal_invoices RLS is can_finance()).
+// On a deal page (one = the deal) it is the "Financial Summary": summary boxes on top and no Deal column.
+function finInvPanel(title='Invoices'){return canFinance()?`<div class="panel fininvbox"><div class="panel-h"><h3>${esc(title)}</h3></div><div class="panel-b"><span class="stat">Loading…</span></div></div>`:''}
+async function loadFinInvPanel(box,deals,one){
   const p=box.querySelector('.fininvbox');if(!p)return;
   const ids=deals.map(o=>o.id),byId={};deals.forEach(o=>byId[o.id]=o);const inv=[];
   try{for(const c of chunk(ids,150)){const {data,error}=await sb.from('deal_invoices').select('*').in('opp_id',c);if(error)throw error;inv.push(...(data||[]))}}
@@ -3908,11 +3911,18 @@ async function loadFinInvPanel(box,deals){
   if(!p.isConnected)return;
   inv.sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
   const t=todayYmd(),tot=fsum(inv,i=>i.amount),paid=fsum(inv,invPaid);
-  p.querySelector('h3').textContent='Invoices'+(inv.length?' · '+inv.length:'');
-  p.querySelector('.panel-b').outerHTML=inv.length?`<div class="tablebox"><table><thead><tr><th>Deal</th><th>Invoice #</th><th class="num">Amount</th><th>Due</th><th>Sent To Client</th><th>Paid</th><th>Status</th></tr></thead><tbody>
-    ${inv.map(i=>{const [k,l]=invStatus(i);return `<tr class="click" data-finopp="${i.opp_id}"><td class="wrap"><span class="co">${esc(byId[i.opp_id]?.deal_name||'')}</span></td><td>${esc(i.invoice_no)||'<span class="muted">—</span>'}</td><td class="num">${esc(m2(i.amount))}</td>
+  if(one){
+    // Same rules as Finances: an invoice with no invoice # is "Needs Invoiced" and counts as $0 invoiced/collected.
+    const real=inv.filter(hasInvNo),billed=fsum(real,i=>i.amount),got=fsum(real,invPaid),late=fsum(real.filter(i=>!invFull(i)&&i.due_date&&i.due_date<t),invLeft);
+    const amt=fnum(one.amount),cell=(k,v,x)=>`<div><div class="k">${k}</div><div class="v num"${x?` style="color:${x}"`:''}>${esc(m2(v))}</div></div>`;
+    p.querySelector('h3').textContent='Financial Summary'+(inv.length?' · '+inv.length+' invoice'+(inv.length===1?'':'s'):'');
+    p.querySelector('.panel-h').insertAdjacentHTML('afterend',`<div class="strip s5" style="border-radius:0;border-top:0">${cell('Deal Amount',amt)}${cell('Invoiced',billed)}${cell('Collected',got,'var(--ok)')}${cell('Outstanding',billed-got)}${late>0?cell('Overdue',late,'var(--bad)'):cell('Not Invoiced Yet',Math.max(0,amt-billed))}</div>`);
+    if(one.stage==='closed_won'||inv.length){p.querySelector('.panel-h').insertAdjacentHTML('beforeend','<button class="btn small soft" data-finopen>Open In Finances</button>');p.querySelector('[data-finopen]').onclick=()=>openFin(one.id)}}
+  else p.querySelector('h3').textContent='Invoices'+(inv.length?' · '+inv.length:'');
+  p.querySelector('.panel-b').outerHTML=inv.length?`<div class="tablebox"><table><thead><tr>${one?'':'<th>Deal</th>'}<th>Invoice #</th><th class="num">Amount</th><th>Due</th><th>Sent To Client</th><th>Paid</th><th>Status</th></tr></thead><tbody>
+    ${inv.map(i=>{const [k,l]=invStatus(i);return `<tr class="click" data-finopp="${i.opp_id}">${one?'':`<td class="wrap"><span class="co">${esc(byId[i.opp_id]?.deal_name||'')}</span></td>`}<td>${esc(i.invoice_no)||'<span class="muted">—</span>'}</td><td class="num">${esc(m2(i.amount))}</td>
       <td><span class="${!invFull(i)&&i.due_date&&i.due_date<t?'overdue':''}">${esc(fmtDate(i.due_date))}</span></td><td>${esc(fmtDate(i.sent_on))}</td><td>${esc(fmtDate(i.paid_on))}</td><td>${finPill(k,l)}</td></tr>`}).join('')}</tbody>
-    <tfoot><tr class="total"><td colspan="2"><b>Total</b></td><td class="num"><b>${esc(m2(tot))}</b></td><td colspan="4" class="stat">${esc(m2(paid))} collected · ${esc(m2(tot-paid))} outstanding</td></tr></tfoot></table></div>`
+    <tfoot><tr class="total"><td colspan="${one?1:2}"><b>Total</b></td><td class="num"><b>${esc(m2(tot))}</b></td><td colspan="4" class="stat">${esc(m2(paid))} collected · ${esc(m2(tot-paid))} outstanding</td></tr></tfoot></table></div>`
     :'<div class="panel-b"><span class="stat">No invoices yet.</span></div>';
   p.querySelectorAll('tr[data-finopp]').forEach(tr=>tr.onclick=()=>openFin(tr.dataset.finopp))}
 
