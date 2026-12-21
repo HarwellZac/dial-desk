@@ -104,6 +104,17 @@ label.f input,label.f select,label.f textarea{color:var(--fg);font-weight:400}
 .logo b{display:block;font-size:16px;font-weight:800;letter-spacing:-.02em}
 .logo small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:-2px}
 
+/* The logo opens the Owners Dashboard (Owners only) */
+.logo.home{cursor:pointer;border-radius:9px}
+.logo.home:hover b,.logo.home[aria-current] b{color:var(--accent)}
+#tab-owner{width:100%}
+.owngrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.owngrid .wide{grid-column:1/-1}
+@media (max-width:1100px){.owngrid{grid-template-columns:minmax(0,1fr)}}
+.owngrid .tablebox{max-height:430px;overflow:auto}
+.owngrid thead th{position:sticky;top:0;z-index:1}
+.owngrid .foot{padding:10px 16px}
+
 /* ---------- Top bar ---------- */
 .top{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 .topin{max-width:1560px;margin:0 auto;display:flex;align-items:center;gap:14px;padding:10px 20px;flex-wrap:nowrap}
@@ -635,6 +646,18 @@ ul.files li .danger{margin-left:auto}
   <main class="page">
     <div id="banner"></div>
 
+    <!-- Owners Dashboard (Owners only; opened from the logo) -->
+    <section id="tab-owner" class="page" hidden>
+      <div class="pagehead"><div><h1>Owners Dashboard</h1><p>What needs your attention today. Click a row to open it.</p></div></div>
+      <div class="kpis" id="ownkpis"></div>
+      <div class="owngrid">
+        <div class="panel"><div class="panel-h"><h2>Past Due Invoices</h2><button class="btn small soft" id="owninvall">Open Finances</button></div><div id="owninv"></div></div>
+        <div class="panel"><div class="panel-h"><h2>Agreement Submitted</h2><button class="btn small soft" id="ownagrall">Open Deals</button></div><div id="ownagr"></div></div>
+        <div class="panel wide"><div class="panel-h"><h2 id="ownappttitle">Appointments</h2><button class="btn small soft" id="ownapptall">Open Full Report</button></div><div id="ownappt"></div></div>
+        <div class="panel wide"><div class="panel-h"><h2>Follow-Ups 10+ Days Past Due</h2><span class="stat">Open deals only, longest overdue first</span></div><div id="ownfu"></div></div>
+      </div>
+    </section>
+
     <!-- One lead -->
     <section id="tab-lead" class="page" hidden>
       <div class="pagehead">
@@ -993,7 +1016,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-18';
+const APP_VERSION='2026-12-21';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1153,17 +1176,21 @@ sb.auth.onAuthStateChange((ev)=>{
 async function loadPeople(){const {data}=await sb.from('profiles').select('*').order('created_at');(data||[]).forEach(p=>people[p.id]=p)}
 
 /* ===================== Navigation ===================== */
-const TABS=['lead','board','clock','opps','clients','agencies','reports','fin','import','team'];
-function allowed(t){if(isFinRole())return t==='fin';if(t==='fin')return canFinance();if(t==='import'||t==='team')return isAdmin();if(t==='opps'||t==='agencies'||t==='clients')return canSell();if(t==='reports')return canSeeReports();if(t==='clock')return isCaller();if(t==='lead')return !!cur;return true}
-function showTab(t){tab=t;const nav=t==='lead'?'board':t;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===nav));TABS.forEach(k=>$('#tab-'+k).hidden=k!==t)}
+const TABS=['owner','lead','board','clock','opps','clients','agencies','reports','fin','import','team'];
+function allowed(t){if(isFinRole())return t==='fin';if(t==='owner')return isOwner();if(t==='fin')return canFinance();if(t==='import'||t==='team')return isAdmin();if(t==='opps'||t==='agencies'||t==='clients')return canSell();if(t==='reports')return canSeeReports();if(t==='clock')return isCaller();if(t==='lead')return !!cur;return true}
+function showTab(t){tab=t;const nav=t==='lead'?'board':t;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===nav));TABS.forEach(k=>$('#tab-'+k).hidden=k!==t);
+  if(t==='owner')$('.topin .logo').setAttribute('aria-current','page');else $('.topin .logo').removeAttribute('aria-current')}
 function setTab(t){if(!allowed(t))t=isFinRole()?'fin':isSales()?'opps':'board';showTab(t);
-  if(t==='fin')loadFin();else if(t==='lead')selectLead(cur.id);else if(t==='board')loadBoard();else if(t==='team')loadTeam();else if(t==='opps')loadOpps();else if(t==='agencies')loadAgencies();else if(t==='clients')loadClients();else if(t==='reports')loadReports();else if(t==='clock')loadClock()}
+  if(t==='owner')loadOwner();else if(t==='fin')loadFin();else if(t==='lead')selectLead(cur.id);else if(t==='board')loadBoard();else if(t==='team')loadTeam();else if(t==='opps')loadOpps();else if(t==='agencies')loadAgencies();else if(t==='clients')loadClients();else if(t==='reports')loadReports();else if(t==='clock')loadClock()}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='reports'&&canSell())repView='appts';if(b.dataset.tab==='reports'&&isCaller())repView='myappts';setTab(b.dataset.tab)});
 function applyRole(){const a=isAdmin(),sl=canSell();document.querySelectorAll('[data-admin]').forEach(b=>b.hidden=!a);
   document.querySelectorAll('[data-sell]').forEach(b=>b.hidden=!sl);document.querySelectorAll('[data-rep]').forEach(b=>b.hidden=!canSeeReports());
   document.querySelectorAll('[data-callonly]').forEach(b=>b.hidden=!isCaller());document.querySelectorAll('[data-call]').forEach(b=>b.hidden=isSales());document.querySelectorAll('[data-salesonly]').forEach(b=>b.hidden=!isSales());
   $('#boardsub').textContent=sl?'Every lead, color-coded by status.':'Your leads, color-coded by status.';applyThx();
   document.querySelectorAll('[data-fin]').forEach(b=>b.hidden=!canFinance());document.querySelectorAll('[data-owneronly]').forEach(b=>b.hidden=!isOwner());
+  // The logo opens the Owners Dashboard, for Owners only (not while previewing another view).
+  const lg=$('.topin .logo'),ow=isOwner();lg.classList.toggle('home',ow);
+  [['role','button'],['tabindex','0'],['title','Open the Owners Dashboard'],['aria-label','The Ark: open the Owners Dashboard']].forEach(([k,v])=>ow?lg.setAttribute(k,v):lg.removeAttribute(k));
   // The Finance role works only in Finances: no Leads tab, lead search or New Lead.
   const fr=isFinRole();$('.tabs [data-tab=board]').hidden=fr;$('#gsearch').hidden=fr;if(fr)$('#newleadbtn').hidden=true;
   $('#invrole').querySelector('[value=admin]').hidden=!isOwner();$('#invrole').querySelector('[value=finance]').hidden=!isOwner();}
@@ -3757,11 +3784,12 @@ function apRows(){const s=ap.search.trim().toLowerCase();
   return apAll().filter(o=>(!ap.month||apMonth(o)===ap.month)&&(!ap.rep||apRepKey(o)===ap.rep)&&(!ap.csr||apCsrKey(o)===ap.csr)&&(!ap.q||(ap.q==='yes')===!!o.appt_showed)
     &&(!s||[apCompany(o),o.contact_name,o.appt_notes].join(' ').toLowerCase().includes(s)))
     .sort((a,b)=>(a.appt_at||'9999').localeCompare(b.appt_at||'9999'))}
+const loadApHist=()=>sb.from('appt_history').select('*').then(({data,error})=>{apHist=(data||[]).map(histRow);
+  if(error&&!/does not exist|schema cache/i.test(error.message||''))toast('Couldn’t load the sheet appointments: '+error.message)});
 async function loadAppts(){
   $('#aptable').innerHTML='<tbody><tr><td><div class="empty">Loading…</div></td></tr></tbody>';
   try{await Promise.all([loadOppRows(true),loadLookups(),
-    sb.from('appt_history').select('*').then(({data,error})=>{apHist=(data||[]).map(histRow);
-      if(error&&!/does not exist|schema cache/i.test(error.message||''))toast('Couldn’t load the sheet appointments: '+error.message)})])}catch(e){$('#aptable').innerHTML=`<tbody><tr><td><div class="empty">${esc(friendly(e))}</div></td></tr></tbody>`;return}
+    loadApHist()])}catch(e){$('#aptable').innerHTML=`<tbody><tr><td><div class="empty">${esc(friendly(e))}</div></td></tr></tbody>`;return}
   const reps=sellers().map(p=>p.id),csrs=[...new Set([...Object.values(people).filter(p=>p.role==='caller'&&p.active).map(p=>p.id),...apAll().map(o=>o.converted_by)])];
   const hr=[...new Set(apHist.map(apRepKey).filter(k=>k&&!reps.includes(k)))],hc=[...new Set(apHist.map(apCsrKey).filter(k=>k&&!csrs.includes(k)))];
   $('#aprep').innerHTML=opt('','All sales reps',ap.rep)+[...reps,...hr].map(id=>opt(id,apKeyName(id),ap.rep)).join('');
@@ -4407,6 +4435,65 @@ function applyXmas(){const on=!!me&&XMAS_ON();document.body.classList.toggle('xm
   if(!xmasHidden())xmasBuddy()}
 // Presents and snow when an appointment is booked.
 function xmasBurst(){if(!document.body.classList.contains('xmas'))return;xmasSnow(26,true);xmasTalk('Appointment booked! Ho ho ho! \u{1F389}')}
+/* ===================== Owners Dashboard ===================== */
+// Owners only. Opened by clicking the logo. Uses the same rules as the full pages: invKey() for overdue invoices, apAll() for appointments.
+const FU_LATE_DAYS=10;
+const goOwner=()=>{if(isOwner())setTab('owner')};
+$('.topin .logo').onclick=goOwner;
+$('.topin .logo').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goOwner()}};
+const daysLate=d=>Math.round((new Date(todayYmd()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);
+const lateCell=d=>{const n=daysLate(d);return `<span class="overdue">${n} day${n===1?'':'s'}</span>`};
+// rows = [id to open ('' = nothing to open), cells html]
+function ownTable(box,head,rows,empty,open,foot=''){
+  box.innerHTML=(rows.length?`<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${rows.map(([id,c])=>`<tr${id?` class="click" tabindex="0" data-id="${esc(id)}"`:''}>${c}</tr>`).join('')}</tbody></table></div>`
+    :`<div class="empty">${empty}</div>`)+(foot?`<div class="stat foot">${foot}</div>`:'');
+  box.querySelectorAll('tr[data-id]').forEach(tr=>{tr.onclick=()=>open(tr.dataset.id);tr.onkeydown=e=>{if(e.key==='Enter')open(tr.dataset.id)}})}
+async function loadOwner(){
+  if(!isOwner())return;
+  const boxes=['#owninv','#ownagr','#ownappt','#ownfu'].map($),fail=e=>`<div class="empty">${esc(e)}</div>`;
+  boxes.forEach(b=>{if(!b.innerHTML)b.innerHTML='<div class="empty">Loading…</div>'});
+  $('#ownappttitle').textContent='Appointments · '+monthName(new Date());
+  // Finances and deals load separately, so a problem with one still shows the other.
+  const [f,d]=await Promise.allSettled([loadFinData(),Promise.all([loadOppRows(true),loadApHist()])]);
+  if(!isOwner())return;
+  const k=[];
+  if(f.status==='fulfilled')k.push(...renderOwnInv(boxes[0]));else boxes[0].innerHTML=fail(finErr(f.reason));
+  if(d.status==='fulfilled')k.push(renderOwnAgr(boxes[1]),renderOwnAppts(boxes[2]),renderOwnFollow(boxes[3]));else boxes.slice(1).forEach(b=>b.innerHTML=fail(friendly(d.reason)));
+  $('#ownkpis').innerHTML=k.map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}
+function renderOwnInv(box){
+  const byId=new Map(fin.deals.map(o=>[o.id,o])),t=todayYmd(),live=fin.inv.filter(i=>byId.has(i.opp_id));
+  const rows=live.filter(i=>invKey(i)==='overdue').sort((a,b)=>a.due_date.localeCompare(b.due_date));
+  // Past the due date but never given an invoice number: Finances calls these Needs Invoiced, not Overdue.
+  const noNo=live.filter(i=>!hasInvNo(i)&&!invFull(i)&&i.due_date&&i.due_date<t).length;
+  ownTable(box,'<th>Deal</th><th>Invoice #</th><th>Due Date</th><th>Past Due</th><th class="num">Amount Owed</th>',rows.map(i=>{const o=byId.get(i.opp_id);
+    return [o.id,`<td class="wrap"><span class="co">${esc(o.deal_name)}</span>${o.client?.name?`<div class="sub">${esc(o.client.name)}</div>`:''}</td><td>${esc(i.invoice_no)}</td><td>${esc(fmtDate(i.due_date))}</td><td>${lateCell(i.due_date)}</td><td class="num"><b>${esc(m2(invLeft(i)))}</b></td>`]}),
+    'No past due invoices.',openFin,noNo?`${noNo} more past the due date ${noNo===1?'has':'have'} no invoice number yet. Finances lists ${noNo===1?'it':'them'} as Needs Invoiced.`:'');
+  return [[m2(fsum(rows,invLeft)),`Past Due · ${rows.length} invoice${rows.length===1?'':'s'}`]]}
+const ownDeal=o=>`<td class="wrap"><span class="co">${esc(o.deal_name)}</span><div class="sub">${esc([o.client?.name,agencyName(o)].filter(Boolean).join(' · '))}</div></td>`;
+function renderOwnAgr(box){
+  const rows=(oppRows||[]).filter(o=>o.stage==='agreement').sort((a,b)=>(+b.amount||0)-(+a.amount||0));
+  ownTable(box,'<th>Deal</th><th>Owner</th><th>Follow Up</th><th class="num">Amount</th>',rows.map(o=>[o.id,`${ownDeal(o)}<td>${personCell(o.owner_id)}</td><td>${followCell(o)||'<span class="muted">—</span>'}</td><td class="num"><b>${esc(money(o.amount))||'<span class="muted">—</span>'}</b></td>`]),
+    'No deals in Agreement Submitted.',openOpp);
+  return [m2(fsum(rows,o=>o.amount)),`Agreement Submitted · ${rows.length} deal${rows.length===1?'':'s'}`]}
+function renderOwnAppts(box){
+  const m=monthKey(new Date()),now=new Date(),rows=apAll().filter(o=>apMonth(o)===m).sort((a,b)=>a.appt_at.localeCompare(b.appt_at));
+  const q=rows.filter(o=>o.appt_showed).length,up=rows.filter(o=>!o.appt_showed&&new Date(o.appt_at)>now).length;
+  const chip=(id,n)=>id?`<span class="namechip" style="--avc:${colorFor(id)}">${esc(nameOf(id))}</span>`:n?`<span class="namechip" style="--avc:${colorFor(n)}">${esc(n)}</span>`:'<span class="muted">—</span>';
+  ownTable(box,'<th>Date</th><th>Company</th><th>Contact</th><th>Sales Rep</th><th>CSR</th><th>Result</th>',rows.map(o=>[o.hist?'':o.id,
+    `<td>${esc(fmtDate(o.appt_at))}${o.hist?'':`<div class="sub">${esc(fmtTime(o.appt_at))}</div>`}</td><td class="wrap"><span class="co">${esc(apCompany(o))||'—'}</span>${o.hist?`<div class="sub">${o.source==='manual'?'Added by hand':'From sheet'}, no deal to open</div>`:''}</td><td>${esc(o.contact_name)||'<span class="muted">—</span>'}</td>
+     <td>${o.hist?chip(personByName(o.rep_name)?.id,o.rep_name):chip(o.owner_id)}</td><td>${o.hist?chip(personByName(o.csr_name)?.id,o.csr_name):chip(o.converted_by)}</td>
+     <td>${o.appt_showed?finPill('paid','Qualified'):new Date(o.appt_at)>now?finPill('open','Still To Come'):finPill('partial','Not Marked Qualified')}</td>`]),
+    'No appointments this month yet.',openOpp,rows.length?`${rows.length} appointment${rows.length===1?'':'s'} · ${q} qualified (${fmtPct(pct(q,rows.length))}) · ${up} still to come`:'');
+  return [fmtN(rows.length),`Appointments This Month · ${q} qualified`]}
+function renderOwnFollow(box){
+  const cut=addDays(todayYmd(),-FU_LATE_DAYS),rows=(oppRows||[]).filter(o=>!CLOSED.includes(o.stage)&&o.follow_up_date&&o.follow_up_date<=cut).sort((a,b)=>a.follow_up_date.localeCompare(b.follow_up_date));
+  ownTable(box,'<th>Deal</th><th>Stage</th><th>Owner</th><th>Follow Up</th><th>Past Due</th><th class="num">Amount</th>',rows.map(o=>[o.id,`${ownDeal(o)}<td>${stagePill(o.stage)}</td><td>${personCell(o.owner_id)}</td><td>${esc(fmtDate(o.follow_up_date))}</td><td>${lateCell(o.follow_up_date)}</td><td class="num">${esc(money(o.amount))||'<span class="muted">—</span>'}</td>`]),
+    'No follow-ups are 10 or more days past due.',openOpp);
+  return [fmtN(rows.length),`Follow-Ups ${FU_LATE_DAYS}+ Days Past Due`]}
+$('#owninvall').onclick=()=>{fin.view='deals';setTab('fin')};
+$('#ownagrall').onclick=()=>{opp.stage='agreement';opp.owner=opp.type=opp.search='';$('#osearch').value='';$('#otype').value='';setTab('opps')};
+$('#ownapptall').onclick=()=>{Object.assign(ap,{month:monthKey(new Date()),rep:'',csr:'',q:'',search:''});$('#apq').value='';$('#apsearch').value='';repView='appts';setTab('reports')};
+
 </script>
 </body>
 </html>
