@@ -1016,7 +1016,7 @@ ul.files li .danger{margin-left:auto}
 const SUPABASE_URL = 'https://cioqpzsblddghiuzpbvy.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__2tlKocdNJ9JImcWkSOwuw_LaeHxDsK';
 // Change this on every release: tabs left open on an older version offer a reload, and won't import.
-const APP_VERSION='2026-12-21';
+const APP_VERSION='2026-12-21-b';
 const FREE_DB_BYTES = 500 * 1024 * 1024;
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1160,11 +1160,11 @@ async function enter(){
     renderViewAs();
     $('#meav').innerHTML=avatar(p.id);
     applyRole();
-    // Salespeople open on their own deals; callers open on their own leads.
+    // Owners open on the Owners Dashboard; salespeople on their own deals; callers on their own leads.
     if(isSales()&&!openedOnce)opp.owner='__me';
     if(isCaller())loadClock();
     openedOnce=true;
-    setTab(isFinRole()?'fin':isSales()&&tab==='board'&&!cur?'opps':tab);
+    setTab(isOwner()?'owner':isFinRole()?'fin':isSales()&&tab==='board'&&!cur?'opps':tab);
   } finally{entering=false}
 }
 sb.auth.onAuthStateChange((ev)=>{
@@ -1213,7 +1213,7 @@ function setViewAs(v){if(!canSwitchView())return;
   board.sel.clear();board.all=false;board.trash=false;board.page=0;board.owner='';
   opp.owner=isSales()?'__me':'';ts.caller='';cur=null;$('#gq').value='';$('#gres').hidden=true;
   renderViewAs();applyRole();if(isCaller())loadClock();
-  setTab(isSales()?'opps':'board');toast('Now in '+roleLabel(nr).toLowerCase()+' view')}
+  setTab(isOwner()?'owner':isSales()?'opps':'board');toast('Now in '+roleLabel(nr).toLowerCase()+' view')}
 $('#viewas').onchange=e=>setViewAs(e.target.value);
 $('#viewback').onclick=()=>setViewAs(me.realRole);
 
