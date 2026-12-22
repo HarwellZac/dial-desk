@@ -6,6 +6,13 @@ The Ark (formerly The Arc, and before that Dial Desk; the repo keeps the old nam
 
 The users are not developers. Explain steps in plain words, one click at a time.
 
+## Working from more than one PC
+This folder is shared between the user's PCs through OneDrive, including `.git`. Editing on two PCs at once can create conflicting copies or damage the git history.
+- The working copy is `The Ark\dial-desk`. The other `dial-desk` folder, beside `The Ark`, is an old copy from November 2026: never edit or publish from it.
+- Before the first edit of a session: ask the user to confirm that OneDrive says it is up to date and that Claude is not working on The Ark on another PC. Then run `git status` and `git fetch`. If there are uncommitted changes you didn't make, or `main` is behind or has diverged from `origin/main`, stop and explain it to the user in plain words before editing.
+- If you find OneDrive conflict copies (a file name with a PC's name added) or a leftover `.git\index.lock`, stop and tell the user. Don't delete them without asking.
+- When the work is finished: offer to publish it (commit and push to `main`, which updates the live site), and remind the user to let OneDrive finish syncing before switching PCs.
+
 ## Commands
 There is no build, lint or test suite. The only check is that the inline script parses:
 ```
